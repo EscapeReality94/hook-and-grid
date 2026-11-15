@@ -42,6 +42,10 @@ I made Hook & Grid for my own crochet projects: a calm place to keep track of wh
 
 If something doesn't work the way you'd expect, you're welcome to open an issue here and let me know.
 
+## Made with a little help
+
+I'm a crocheter, not a programmer or an artist, so Hook & Grid couldn't have happened without some help. The app was built with Claude (from Anthropic), and the logo was made with Gemini (from Google). Thank you both! 💛
+
 ## License
 
 Hook & Grid is free for your own crafting, hobbies, and any other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Please don't sell it or use it for business. 🙏
