@@ -35,7 +35,7 @@ input[type=text]{width:100%;box-sizing:border-box}
 #wm{text-align:center;padding:14px 0 4px}#wm b{display:block;font-family:Georgia,"Palatino Linotype",serif;letter-spacing:.1em;font-size:1.6em;color:var(--hd)}#wm small{opacity:.7;font-size:.8em}
 svg{width:100%;height:auto;display:block;touch-action:manipulation}
 svg text{fill:var(--fg);font-size:var(--nt,12px);text-anchor:middle;dominant-baseline:central;user-select:none}
-details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0}summary{font-weight:600}
+details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0}summary{font-weight:600}.cat>summary{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-size:1.1em}details details{background:var(--inp);margin:8px 0 0}
 textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:160px}
 .step{display:flex;gap:10px;padding:10px 6px;border-bottom:1px solid var(--bd2);cursor:pointer}.step i{font-style:normal;min-width:2em;text-align:right;opacity:.6}.step.done{opacity:.4;text-decoration:line-through}.step.cur{outline:3px solid #d9a441;outline-offset:-2px;background:rgba(217,164,65,.16)}
 .hd{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:700;font-size:1.2em;margin:16px 6px 4px;padding-bottom:4px;border-bottom:2px solid var(--ac)}.nt{opacity:.7;font-style:italic;padding:6px;font-size:.92em}
@@ -333,22 +333,57 @@ function gauge(){
 }
 /* ---------- help ---------- */
 function help(){
-  var T=[
-["Abbreviations (US terms)","ch chain \u00b7 sl st slip stitch \u00b7 sc single crochet \u00b7 hdc half double \u00b7 dc double \u00b7 tr treble \u00b7 yo yarn over \u00b7 st stitch \u00b7 tog together \u00b7 rep repeat"],
+  var C=[
+["Basics and shorthand",[
+["Pattern shorthand (US terms)","ch chain \u00b7 sl st slip stitch \u00b7 sc single crochet \u00b7 hdc half double \u00b7 dc double \u00b7 tr treble \u00b7 yo yarn over \u00b7 st stitch \u00b7 tog together \u00b7 rep repeat \u00b7 sk skip \u00b7 sp space \u00b7 FO fasten off \u00b7 inc increase (2 sc in one stitch) \u00b7 dec decrease (sc2tog or invisible decrease, the pattern should say which) \u00b7 MR or MC magic ring \u00b7 BLO / FLO back / front loop only \u00b7 FPdc / BPdc front / back post double \u00b7 bo or BBL bobble \u00b7 pc popcorn \u00b7 cl cluster. A number in brackets at the end, like (12), is your stitch count for the round. x5 means do it 5 times. Designers use their own shorthand, so always check the notes at the top of the pattern."],
 ["Chain (ch)","Make a slip knot on the hook. Yarn over, pull the yarn through the loop on the hook. Repeat for each chain."],
 ["Slip stitch (sl st)","Insert the hook in the stitch, yarn over, and pull through both the stitch and the loop on the hook."],
 ["Single crochet (sc)","Insert the hook in the stitch, yarn over, and pull up a loop (2 loops on the hook). Yarn over and pull through both loops."],
 ["Half double (hdc)","Yarn over, insert the hook, yarn over and pull up a loop (3 loops). Yarn over and pull through all 3."],
 ["Double crochet (dc)","Yarn over, insert the hook, yarn over and pull up a loop (3 loops). Yarn over, pull through 2 loops (2 left). Yarn over, pull through the last 2."],
-["Treble (tr)","Yarn over twice, insert the hook, yarn over and pull up a loop (4 loops). Yarn over and pull through 2 loops, three times."],
+["Treble (tr)","Yarn over twice, insert the hook, yarn over and pull up a loop (4 loops). Yarn over and pull through 2 loops, three times."]
+]],
+["Starts",[
+["Magic ring (MR / MC)","1. Wrap the yarn loosely around two fingers to make a ring, with the tail on one side and the yarn from the ball on the other. 2. Slide the hook through the ring, catch the working yarn and pull up a loop. 3. Chain 1 to hold it. 4. Work the first round of stitches into the ring, covering the tail as you go. 5. Pull the tail to close the ring tight, then weave the tail in securely so it can't loosen. Very fuzzy yarn can snap when you pull the tail, so go slowly."],
+["Foundation single crochet (fsc)","Makes the starting chain and the first row at the same time, so the edge stretches more. First stitch: chain 2. Insert the hook in the 2nd chain from the hook, yarn over and pull up a loop. Yarn over and pull through 1 loop (this is the foundation chain). Yarn over and pull through both loops. Next stitches: insert the hook under the two loops of the chain you just made at the bottom of the last stitch, yarn over and pull up a loop. Yarn over and pull through 1 loop (new chain). Yarn over and pull through both loops. Repeat for the number of stitches in your pattern."],
+["Foundation double crochet (fdc)","Same idea as fsc but with a dc. First stitch: chain 2. Yarn over, insert the hook in the 2nd chain from the hook, yarn over and pull up a loop (3 loops). Yarn over and pull through 1 loop (this is the foundation chain). Yarn over and pull through 2 loops, then yarn over and pull through the last 2. Next stitches: yarn over, insert the hook in the chain at the bottom of the last stitch, yarn over and pull up a loop (3 loops). Yarn over and pull through 1 loop (new chain), then yarn over and pull through 2 loops twice. Some designers start with a longer chain and count it as the first stitch, so follow your pattern."]
+]],
+["Increases and decreases",[
+["Increase (inc)","Work 2 stitches (usually 2 sc) into the same stitch. Each inc adds one stitch to the round."],
 ["sc2tog (sc decrease)","Insert the hook in the next stitch, yarn over and pull up a loop. Insert in the following stitch, yarn over and pull up a loop (3 loops). Yarn over and pull through all 3."],
+["Invisible decrease (invdec)","Used for stuffed pieces worked in rounds, because it leaves fewer gaps. Insert the hook through the front loop only of the next stitch, then through the front loop only of the stitch after it, with no yarn overs in between. Yarn over and pull through both front loops (2 loops on the hook). Yarn over and pull through both loops. The front loop is the one closest to you, so the right side needs to be facing out."],
+["hdc2tog","Yarn over, insert in the next stitch, yarn over and pull up a loop (3 loops). Yarn over, insert in the following stitch, yarn over and pull up a loop (5 loops). Yarn over and pull through all 5."],
 ["dc2tog","Start a dc in the next stitch but stop with 2 loops on the hook (yo, insert, yo, pull up, yo and pull through 2). Start a second dc in the next stitch, also stopping with the last step undone (3 loops now). Yarn over and pull through all 3."],
-["tr2tog","Yarn over twice, insert the hook, pull up a loop, then [yo, pull through 2] twice (2 loops left). Yarn over twice, insert in the next stitch, pull up a loop, [yo, pull through 2] twice (3 loops left). Yarn over and pull through all 3."],
+["tr2tog","Yarn over twice, insert the hook, pull up a loop, then [yo, pull through 2] twice (2 loops left). Yarn over twice, insert in the next stitch, pull up a loop, [yo, pull through 2] twice (3 loops left). Yarn over and pull through all 3."]
+]],
+["Loop placement",[
+["Back loop only / front loop only (BLO / FLO)","The top of every stitch has two loops. The front loop is the one closest to you and the back loop is the one farthest away. Work the stitch as normal, but put the hook under only the loop the pattern names. The loop you skip stays behind as a visible ridge."],
+["Front post / back post double (FPdc / BPdc)","These are worked around the body (post) of a stitch in the row below instead of into its top. FPdc: yarn over, insert the hook from the front, around the post and back out to the front, yarn over and pull up a loop (3 loops). Yarn over and pull through 2, then yarn over and pull through the last 2. BPdc: same, but insert the hook from the back, around the post and back out to the back. FPdc pushes the stitch toward you and BPdc pushes it away, which makes ribbing and basketweave."]
+]],
+["Textured stitches",[
+["Bobble (bo / BBL)","A bump made of several unfinished dc worked in one stitch. Yarn over, insert the hook in the stitch, yarn over and pull up a loop, yarn over and pull through 2 loops (2 left, that is one unfinished dc). Repeat that 4 more times in the same stitch (6 loops on the hook). Yarn over and pull through all 6. Patterns use 3, 4 or 5 unfinished dc, with 5 the most common, so follow the number your pattern gives. The bump pops out toward the back of the work. Push it out with your finger if it needs help."],
+["Puff stitch (puff)","Like a bobble but softer and rounder. Yarn over, insert the hook in the stitch, pull up a loop. Repeat that 2 more times in the same stitch (7 loops on the hook). Yarn over and pull through all 7. Many patterns then chain 1 to close it. Keep the loops loose so the last pull isn't hard. The number of loops varies by pattern."],
+["Popcorn stitch (pc)","Work 5 complete dc in the same stitch. Take the hook out of the loop and insert it into the top of the first dc. Put the dropped loop back on the hook and pull it through the first dc, then chain 1 to close. This pulls the stitches into a rounded pop."],
+["Cluster stitch (cl)","Several unfinished stitches worked in neighboring stitches and joined at the top. A 3-dc cluster: work an unfinished dc in each of the next 3 stitches (4 loops on the hook), then yarn over and pull through all 4. A 2-dc cluster is just dc2tog. A bobble is worked in one stitch, a cluster across different stitches, though some designers use the word cluster for both."],
+["Shell stitch (shell)","Work 5 dc into the same stitch or space so they fan out like a shell. Patterns usually skip a few stitches before and after each shell so the fan can open. Some shells use more or fewer dc, so follow the number in your pattern."],
+["V-stitch (V-st)","Work (dc, ch 1, dc) all in the same stitch or space. On the next row, work the V into the ch-1 space of each V below."],
+["Moss / linen stitch","Row 1: chain an even number, sc in the 2nd chain from the hook, *ch 1, skip 1 chain, sc in the next chain; repeat from * to the end, turn. Row 2: ch 1, sc in the first sc, sc in the next ch-1 space, *ch 1, sc in the next ch-1 space; repeat from * to the last sc, sc in the last sc, turn. Row 3: ch 1, sc in the first sc, *ch 1, sc in the next ch-1 space; repeat from * to the last 2 sc, ch 1, skip 1 sc, sc in the last sc, turn. Repeat rows 2 and 3. Always work into the chain spaces, not the stitches. There are several versions of this stitch (some start in the 4th chain and use a ch-2 turn), so follow the one in your pattern."]
+]],
+["Edgings and knit look",[
+["Crab stitch (reverse sc)","A twisted rope edging worked backward, left to right (for right-handed work). Keep the right side facing you and do not turn. Chain 1. Insert the hook in the next stitch to your right (twist the hook so it points down), yarn over and pull up a loop (2 loops on the hook). Yarn over and pull through both loops. Repeat in each stitch to the right."],
+["Waistcoat stitch (center sc)","Looks like knitted V's. Work it like sc, but insert the hook in the middle of the stitch below, between its two vertical legs, instead of under the top two loops. Yarn over, pull up a loop, yarn over and pull through both loops. Use a looser tension or a slightly bigger hook, because it gets tight."]
+]],
+["Colors and charts",[
 ["How to read a tapestry grid","Each square is one stitch and each color is a yarn color. Row 1 is the bottom row. For right-handed work, odd rows go right to left and even rows go left to right. Chain 1 and turn at the end of every row. The number at the end of each row tells you which row you are on."],
 ["Changing colors","On the stitch before the change, work it until 2 loops remain, then pull the NEW color through those 2 loops. The new color is then ready for the next stitch."],
-["Carrying yarn (tapestry)","Keep the unused color on the back of the project so it never shows on the front. On odd rows (front facing you) hold it behind the work. On even rows (back facing you) hold it on your side of the work. Keep the strand loose and pick up the new color the same way every time."],
-["Using this app","Mark: OFF locks the chart so a stray tap can\u2019t move you. Tap Mark to turn it on, then tap a square to mark progress up to it, or tap a row number to finish that row. Undo steps back one stitch."],["Using patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]];
-  v.innerHTML="<h2>Tips & help</h2>"+T.map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("");
+["Carrying yarn (tapestry)","Keep the unused color on the back of the project so it never shows on the front. On odd rows (front facing you) hold it behind the work. On even rows (back facing you) hold it on your side of the work. Keep the strand loose and pick up the new color the same way every time."]
+]],
+["Using this app",[
+["Charts","Mark: OFF locks the chart so a stray tap can\u2019t move you. Tap Mark to turn it on, then tap a square to mark progress up to it, or tap a row number to finish that row. Undo steps back through your last moves, so if you jumped ahead it takes you back to where you were. Pinch to zoom, or use \u2212 and + to zoom in on your last marked stitch. The Notes button saves hook size, yarn, or anything else for that chart."],
+["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
+]]
+];
+  v.innerHTML="<h2>Tips & help</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
 }
 applySet();show();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
