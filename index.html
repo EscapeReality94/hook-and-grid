@@ -56,7 +56,7 @@ function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 var v=document.getElementById("v"),tab="proj",cur=null,curp=null,on=false,NS="http://www.w3.org/2000/svg";
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function $(i){return document.getElementById(i)}
-function nav(){var n=$("nav");n.innerHTML="";[["proj","Charts"],["pat","Patterns"],["ctr","Counter"],["gauge","Gauge"],["help","Help"],["set","Settings"]].forEach(function(t){var b=document.createElement("button");b.textContent=t[1];b.className=tab===t[0]?"on":"";b.onclick=function(){tab=t[0];cur=null;curp=null;show()};n.appendChild(b)})}
+function nav(){var n=$("nav");n.innerHTML="";[["proj","Charts"],["pat","Patterns"],["ctr","Counter"],["gauge","Gauge"],["help","Guide"],["set","Settings"]].forEach(function(t){var b=document.createElement("button");b.textContent=t[1];b.className=tab===t[0]?"on":"";b.onclick=function(){tab=t[0];cur=null;curp=null;show()};n.appendChild(b)})}
 function show(){nav();$("wm").style.display=((tab==="proj"&&cur)||(tab==="pat"&&curp))?"none":"block";({proj:cur?track:projects,pat:curp?patTrack:patList,ctr:counter,gauge:gauge,help:help,set:settings})[tab]()}
 /* ---------- projects ---------- */
 var pend=null;
@@ -383,7 +383,7 @@ function help(){
 ["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
 ]]
 ];
-  v.innerHTML="<h2>Tips & help</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
+  v.innerHTML="<h2>Guide & tips</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
 }
 applySet();show();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
