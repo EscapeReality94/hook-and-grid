@@ -181,12 +181,13 @@ function applySet(){var r=document.documentElement,s=S.set,p=(PAL[s.pal]||PAL.li
 /* ---------- tracker ---------- */
 function track(){
   var P=cur,W=P.w,N=P.h,C=20,ML=30,MT=24,VW=ML*2+W*C,VH=MT*2+N*C;S.zoom=1;
-  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="overflow:auto;touch-action:pan-x pan-y"><svg id="svg" viewBox="0 0 '+VW+' '+VH+'"></svg></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
+  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="overflow:auto;scrollbar-gutter:stable;touch-action:pan-x pan-y"><svg id="svg" viewBox="0 0 '+VW+' '+VH+'"></svg></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
   var svg=$("svg"),zw=$("zw"),SC=P.colors.map(function(c){var n=parseInt(c.slice(1),16);return(((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11)>170?"rgba(0,0,0,.3)":"rgba(255,255,255,.55)"});
   function maxZ(){return Math.max(4,55/(zw.clientWidth*C/VW))}
-  function zset(z){z=Math.max(1,Math.min(maxZ(),z));S.zoom=z;svg.style.width=(z*100)+"%"}
+  // The chart gets an exact size in pixels: with a % size the browser redraws all of it whenever anything else on the page changes, which made taps slow.
+  function zset(z){z=Math.max(1,Math.min(maxZ(),z));S.zoom=z;var w=zw.clientWidth*z;svg.style.width=w+"px";svg.style.height=(w*VH/VW)+"px"}
   function steps(){var m=maxZ(),a=[1],z=1;while(z*1.5<m){z*=1.5;a.push(z)}a.push(m);return a}
-  function fit(){if(!$("zw"))return;zw.style.maxHeight=Math.max(200,window.innerHeight-$("top").offsetHeight-$("nav").offsetHeight-16)+"px"}
+  function fit(){if(!$("zw"))return;zw.style.maxHeight=Math.max(200,window.innerHeight-$("top").offsetHeight-$("nav").offsetHeight-16)+"px";zset(S.zoom||1)}
   window.onresize=fit;fit();
   function focusCur(){if(P.p>=N*W)return;var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,xi=r%2===1?W-1-j:j,s=svg.clientWidth/VW,sr=svg.getBoundingClientRect(),zr=zw.getBoundingClientRect();zw.scrollLeft=(xOf(xi)+C/2)*s-zw.clientWidth/2;zw.scrollTop+=sr.top+(yOf(r)+C/2)*s-(zr.top+zr.height/2)}
   function zoom(d){var z=S.zoom||1,a=steps(),n=d>0?a.filter(function(q){return q>z*1.02})[0]:a.filter(function(q){return q<z/1.02}).pop();if(n){zset(n);save();focusCur()}}
@@ -197,38 +198,49 @@ function track(){
   zw.addEventListener("touchmove",function(e){if(e.touches.length!==2||!pd)return;e.preventDefault();var r=zw.getBoundingClientRect(),sr=svg.getBoundingClientRect(),cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2,mx=cx-r.left,f=(zw.scrollLeft+mx)/svg.clientWidth,fy=(cy-sr.top)/sr.height;zset(pz*dist(e)/pd);zw.scrollLeft=f*svg.clientWidth-mx;var s2=svg.getBoundingClientRect();zw.scrollTop+=s2.top+fy*s2.height-cy},{passive:false});
   zw.addEventListener("touchend",function(e){if(e.touches.length<2&&pd){pd=0;save()}});
   $("zo").onclick=function(){zoom(-1)};$("zi").onclick=function(){zoom(1)};
-  function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e}
+  function el(n,a,to){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(to||svg).appendChild(e);return e}
   function yOf(r){return MT+(N-r)*C}function xOf(x){return ML+x*C}
-  var HS=[];function setP(x,nh){x=Math.max(0,Math.min(N*W,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();draw()}
+  var HS=[];function setP(x,nh){x=Math.max(0,Math.min(N*W,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();marks()}
   function go(t){var rw=Math.floor((t-1)/W)+1;if(t>P.p+W)ask("Jump ahead to row "+rw+"?",function(){setP(t)});else if(t<P.p-W)ask("Go back to row "+rw+"?",function(){setP(t)});else setP(t)}
   function cellTap(r,xi){if(!on)return;var j=(r%2===1)?(W-xi):(xi+1),t=(r-1)*W+j;if(t===P.p)setP(P.p-1);else go(t)}
   function rowTap(r){if(!on)return;var t=r*W;if(P.p===t)setP((r-1)*W);else go(t)}
-  function draw(){
-    svg.innerHTML="";
+  /* The chart is built once when it opens (build). A tap only redraws the rows
+     whose progress changed, plus the yellow box (marks). Every row has its own
+     group for shading (SH) and for the dashed line (LN); KK remembers what each row shows now. */
+  var SH=[],LN=[],KK=[],hl;
+  function build(){
+    svg.textContent="";
+    var cells=el("g",{});
     for(var r=1;r<=N;r++){
-      var s=P.grid[N-r],k=Math.max(0,Math.min(W,P.p-(r-1)*W)),odd=r%2===1;
-      for(var xi=0;xi<W;xi++){
-        var g=el("rect",{x:xOf(xi),y:yOf(r),width:C,height:C,fill:P.colors[+s[xi]],stroke:SC[+s[xi]],"stroke-width":1});
-        g.onclick=(function(a,b){return function(){cellTap(a,b)}})(r,xi);
-        if(odd?(xi>=W-k):(xi<k))el("rect",{x:xOf(xi),y:yOf(r),width:C,height:C,fill:"#000","fill-opacity":.4,"pointer-events":"none"});
-      }
+      var s=P.grid[N-r];
+      for(var xi=0;xi<W;xi++)el("rect",{x:xOf(xi),y:yOf(r),width:C,height:C,fill:P.colors[+s[xi]],stroke:SC[+s[xi]],"stroke-width":1,"data-r":r,"data-x":xi},cells);
       var q=(r%2===0)?0:1,t=el("text",{x:q?VW-ML/2:ML/2,y:yOf(r)+C/2});t.textContent=r;
-      el("rect",{x:q?VW-ML:0,y:yOf(r),width:ML,height:C,fill:"transparent"}).onclick=(function(a){return function(){rowTap(a)}})(r);
+      el("rect",{x:q?VW-ML:0,y:yOf(r),width:ML,height:C,fill:"transparent","data-row":r});
     }
+    var shade=el("g",{"pointer-events":"none"});
     for(var xi=0;xi<W;xi++)[MT/2,VH-MT/2].forEach(function(yy){el("text",{x:xOf(xi)+C/2,y:yy}).textContent=W-xi});
     for(var i=5;i<W;i+=5){var xx=xOf(W-i);el("line",{x1:xx,y1:MT,x2:xx,y2:VH-MT,stroke:i%10===0?"#000":"#9a9a9a","stroke-width":2,"pointer-events":"none"})}
     for(var rr=5;rr<N;rr+=5){var yy=yOf(rr);el("line",{x1:ML,y1:yy,x2:VW-ML,y2:yy,stroke:rr%10===0?"#000":"#9a9a9a","stroke-width":2,"pointer-events":"none"})}
+    var path=el("g",{"pointer-events":"none"});
+    for(var r=1;r<=N;r++){SH[r]=el("g",{},shade);LN[r]=el("g",{},path)}
+    hl=el("rect",{width:C-3,height:C-3,fill:"none",stroke:"#ffd400","stroke-width":3,"pointer-events":"none"});
+  }
+  // One tap handler for the whole chart, instead of one per square.
+  svg.onclick=function(e){var t=e.target,r=t.getAttribute("data-r");if(r)cellTap(+r,+t.getAttribute("data-x"));else if(r=t.getAttribute("data-row"))rowTap(+r)};
+  function marks(){
     for(var r=1;r<=N;r++){
-      var k=Math.max(0,Math.min(W,P.p-(r-1)*W));if(!k)continue;
+      var k=Math.max(0,Math.min(W,P.p-(r-1)*W));if(KK[r]===k)continue;KK[r]=k;
+      SH[r].textContent="";LN[r].textContent="";if(!k)continue;
       var odd=r%2===1,y=yOf(r)+C/2,xs=odd?xOf(W-1)+C/2:xOf(0)+C/2,xe=odd?xOf(W-k)+C/2:xOf(k-1)+C/2,sg=[[xs,y,xe,y]];
+      el("rect",{x:odd?xOf(W-k):xOf(0),y:yOf(r),width:k*C,height:C,fill:"#000","fill-opacity":.4},SH[r]);
       if(k===W&&r<N)sg.push([xe,y,xe,y-C]);
-      sg.forEach(function(g){[["#000",5],["#fff",2.5]].forEach(function(c){el("line",{x1:g[0],y1:g[1],x2:g[2],y2:g[3],stroke:c[0],"stroke-width":c[1],"stroke-dasharray":"7 4","pointer-events":"none"})})});
+      sg.forEach(function(g){[["#000",5],["#fff",2.5]].forEach(function(c){el("line",{x1:g[0],y1:g[1],x2:g[2],y2:g[3],stroke:c[0],"stroke-width":c[1],"stroke-dasharray":"7 4"},LN[r])})});
     }
     if(P.p<N*W){
       var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,odd=r%2===1,xi=odd?(W-1-j):j;
-      el("rect",{x:xOf(xi)+1.5,y:yOf(r)+1.5,width:C-3,height:C-3,fill:"none",stroke:"#ffd400","stroke-width":3,"pointer-events":"none"});
+      hl.setAttribute("x",xOf(xi)+1.5);hl.setAttribute("y",yOf(r)+1.5);hl.style.display="";
       $("st").textContent="Row "+r+" "+(odd?"\u2190":"\u2192")+" \u00b7 st "+(j+1)+"/"+W;
-    }else $("st").textContent="All "+N+" rows done!";
+    }else{hl.style.display="none";$("st").textContent="All "+N+" rows done!"}
   }
   $("bk").onclick=function(){cur=null;on=false;show()};
   $("un").onclick=function(){if(HS.length)setP(HS.pop(),1);else setP(P.p-1)};
@@ -237,7 +249,7 @@ function track(){
   $("ntv").onclick=function(){$("nt").onclick()};shN();
   $("nt").onclick=function(){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99";o.innerHTML='<div class="card" style="background:var(--bg);width:min(92vw,420px);margin:16px"><b>Notes</b><div class="m">Hook size, yarn, anything you want to remember.</div><textarea id="nta" style="min-height:140px"></textarea><div class="r"><button class="b p" id="ntd">Done</button></div></div>';document.body.appendChild(o);var t=o.querySelector("#nta");t.value=P.notes||"";t.oninput=function(){P.notes=t.value;save();shN()};o.querySelector("#ntd").onclick=function(){o.remove()}};
   $("mk2").onclick=function(){on=!on;this.textContent=on?"Mark: ON":"Mark: OFF";this.className=on?"b on":"b"};
-  on=false;draw();
+  on=false;build();marks();
 }
 /* ---------- patterns ---------- */
 function pdfText(f,cb){
