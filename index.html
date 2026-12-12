@@ -181,7 +181,7 @@ function applySet(){var r=document.documentElement,s=S.set,p=(PAL[s.pal]||PAL.li
 /* ---------- tracker ---------- */
 function track(){
   var P=cur,W=P.w,N=P.h,C=20,ML=30,MT=24,VW=ML*2+W*C,VH=MT*2+N*C;S.zoom=1;
-  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="overflow:auto;scrollbar-gutter:stable;touch-action:pan-x pan-y"><svg id="svg" viewBox="0 0 '+VW+' '+VH+'"></svg></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
+  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="position:relative;overflow:auto;scrollbar-gutter:stable;touch-action:pan-x pan-y"><svg id="svg" viewBox="0 0 '+VW+' '+VH+'" style="will-change:transform"></svg><div id="sz" style="display:none"></div></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
   var svg=$("svg"),zw=$("zw"),SC=P.colors.map(function(c){var n=parseInt(c.slice(1),16);return(((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11)>170?"rgba(0,0,0,.3)":"rgba(255,255,255,.55)"});
   function maxZ(){return Math.max(4,55/(zw.clientWidth*C/VW))}
   // The chart gets an exact size in pixels: with a % size the browser redraws all of it whenever anything else on the page changes, which made taps slow.
@@ -192,11 +192,17 @@ function track(){
   function focusCur(){if(P.p>=N*W)return;var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,xi=r%2===1?W-1-j:j,s=svg.clientWidth/VW,sr=svg.getBoundingClientRect(),zr=zw.getBoundingClientRect();zw.scrollLeft=(xOf(xi)+C/2)*s-zw.clientWidth/2;zw.scrollTop+=sr.top+(yOf(r)+C/2)*s-(zr.top+zr.height/2)}
   function zoom(d){var z=S.zoom||1,a=steps(),n=d>0?a.filter(function(q){return q>z*1.02})[0]:a.filter(function(q){return q<z/1.02}).pop();if(n){zset(n);save();focusCur()}}
   zset(S.zoom||1);if((S.zoom||1)>1)setTimeout(focusCur,50);
-  var pd=0,pz=1;svg.style.touchAction="pan-x pan-y";
+  /* Pinch zoom: while the fingers move, the chart is only stretched (a CSS transform, which the phone
+     does without redrawing anything). When they lift, it's redrawn once at the new size, keeping the
+     spot under the fingers in place. Meanwhile sz holds the scroll area at its old size, so the view
+     can't jump when zooming out. */
+  var pd=0,pz=1,ps=1,mz=4,o0,m0,m1,sz=$("sz");svg.style.touchAction="pan-x pan-y";
   function dist(e){var a=e.touches[0],b=e.touches[1];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
-  zw.addEventListener("touchstart",function(e){if(e.touches.length===2){pd=dist(e);pz=S.zoom||1}},{passive:true});
-  zw.addEventListener("touchmove",function(e){if(e.touches.length!==2||!pd)return;e.preventDefault();var r=zw.getBoundingClientRect(),sr=svg.getBoundingClientRect(),cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2,mx=cx-r.left,f=(zw.scrollLeft+mx)/svg.clientWidth,fy=(cy-sr.top)/sr.height;zset(pz*dist(e)/pd);zw.scrollLeft=f*svg.clientWidth-mx;var s2=svg.getBoundingClientRect();zw.scrollTop+=s2.top+fy*s2.height-cy},{passive:false});
-  zw.addEventListener("touchend",function(e){if(e.touches.length<2&&pd){pd=0;save()}});
+  function mid(e){return[(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2]}
+  zw.addEventListener("touchstart",function(e){if(e.touches.length!==2)return;var sr=svg.getBoundingClientRect();pd=dist(e);pz=S.zoom||1;ps=1;mz=maxZ();m0=m1=mid(e);o0=[m0[0]-sr.left,m0[1]-sr.top];svg.style.transformOrigin=o0[0]+"px "+o0[1]+"px";sz.style.cssText="position:absolute;width:1px;height:1px;left:"+(sr.width-1)+"px;top:"+(sr.height-1)+"px"},{passive:true});
+  zw.addEventListener("touchmove",function(e){if(e.touches.length!==2||!pd)return;e.preventDefault();ps=Math.max(1,Math.min(mz,pz*dist(e)/pd))/pz;m1=mid(e);svg.style.transform="translate("+(m1[0]-m0[0])+"px,"+(m1[1]-m0[1])+"px) scale("+ps+")"},{passive:false});
+  function pinchEnd(e){if(e.touches.length>1||!pd)return;pd=0;var r=zw.getBoundingClientRect();svg.style.transform="";zset(pz*ps);zw.scrollLeft=o0[0]*ps-(m1[0]-r.left);zw.scrollTop=o0[1]*ps-(m1[1]-r.top);sz.style.cssText="display:none";save()}
+  zw.addEventListener("touchend",pinchEnd);zw.addEventListener("touchcancel",pinchEnd);
   $("zo").onclick=function(){zoom(-1)};$("zi").onclick=function(){zoom(1)};
   function el(n,a,to){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(to||svg).appendChild(e);return e}
   function yOf(r){return MT+(N-r)*C}function xOf(x){return ML+x*C}
