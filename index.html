@@ -40,10 +40,12 @@ textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:16
 .step{display:flex;gap:10px;padding:10px 6px;border-bottom:1px solid var(--bd2);cursor:pointer}.step i{font-style:normal;min-width:2em;text-align:right;opacity:.6}.step.done{opacity:.4;text-decoration:line-through}.step.cur{outline:3px solid #d9a441;outline-offset:-2px;background:rgba(217,164,65,.16)}
 .hd{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:700;font-size:1.2em;margin:16px 6px 4px;padding-bottom:4px;border-bottom:2px solid var(--ac)}.nt{opacity:.7;font-style:italic;padding:6px;font-size:.92em}
 h2{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:600;margin:6px 0}.m{opacity:.75;font-size:14px}
+#warn{display:none;position:fixed;top:0;left:0;right:0;z-index:98;background:#9b2c22;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 </style></head><body>
 <div id="wm"><b>HOOK &amp; GRID</b><small>Personal Crochet Toolbox</small></div>
 <div id="v"></div>
 <nav id="nav"></nav>
+<div id="warn" role="alert">Couldn't save your latest changes. This app may be out of room on your phone. Make a backup in Settings, then delete a chart you don't need anymore. (Tap to hide.)</div>
 <script>
 var CAT=["OOOOPPPPPOOPPPPPPPPPPPPOO", "OOOPPPPPPOOOPPPPPPPPPPOOO", "PPPPPPPPPOOOOPPPPPPPPOOOO", "PPPPPPPPPOOOOOPPPPPPOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPOOOOOOOOOOOOOOOOOOOO", "PPPPOOOOOPPOOOOOOOOOOOOPP", "PPPOOOOOOPPPOOOOOOOOOOPPP", "OOOOOOOOOPPPPOOOOOOOOPPPP", "OOOOOOOOOPPPPPOOOOOOPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOPPPPPPPPPPPPPPPPPPPP", "OOOOPPPPPOOPPPPPPPPPPPPOO", "OOOPPPPPPOOOPPPPPPPPPPOOO", "PPPPPPPPPOOOOPPPPPPPPOOOO", "PPPPPPPPPOOOOOPPPPPPOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPOOOOOOOOOOOOOOOOOOOO", "PPPPOOOOOPPOOOOOOOOOOOOPP", "PPPOOOOOOPPPOOOOOOOOOOPPP", "OOOOOOOOOPPPPOOOOOOOOPPPP", "OOOOOOOOOPPPPPOOOOOOPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOPPPPPPPPPPPPPPPPPPPP", "OOOOPPPPPOOPPPPPPPPPPPPOO", "OOOPPPPPPOOOPPPPPPPPPPOOO", "PPPPPPPPPOOOOPPPPPPPPOOOO", "PPPPPPPPPOOOOOPPPPPPOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOOOOOOOOOOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPPPPOOOOOPPOOOOPPOOOO", "PPPPPOOOOOOOOOOOOOOOOOOOO", "PPPPOOOOOPPOOOOOOOOOOOOPP", "PPPOOOOOOPPPOOOOOOOOOOPPP", "OOOOOOOOOPPPPOOOOOOOOPPPP", "OOOOOOOOOPPPPPOOOOOOPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPPPPPPPPPPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOOOOPPPPPOOPPPPOOPPPP", "OOOOOPPPPPPPPPPPPPPPPPPPP"];
 var K="crochet-toolbox-v1",S=null;
@@ -52,7 +54,22 @@ if(!S||!S.projects){var old=0;try{old=parseInt(localStorage.getItem("cat-bookmar
  S={projects:[],ctr:{st:0,rw:0},g:{st:25,sw:2.9,rw:2,sh:0.3,u:"in"}}}
 if(!S.pats)S.pats=[];
 if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};
-function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function save(){var ok=true;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=false}var w=document.getElementById("warn");if(w)w.style.display=ok?"none":"block"}
+/* ---------- chart pictures ----------
+   Pictures are big, so they're kept in IndexedDB, which has far more room than
+   localStorage (about 5 MB). A project with pic:1 has its picture there, saved
+   under its id. If IndexedDB isn't available, the picture stays in p.img like before. */
+var DB,DBQ=[];
+function db(cb){if(DB!==undefined)return cb(DB);DBQ.push(cb);if(DBQ.length>1)return;function end(d){DB=d;DBQ.splice(0).forEach(function(f){f(d)})}try{var q=indexedDB.open("hook-grid",1);q.onupgradeneeded=function(){q.result.createObjectStore("pics")};q.onsuccess=function(){end(q.result)};q.onerror=function(){end(null)}}catch(e){end(null)}}
+function pics(mode,fn,cb){db(function(d){if(!d)return cb(false);try{var t=d.transaction("pics",mode),q=fn(t.objectStore("pics"));t.oncomplete=function(){cb(true,q&&q.result)};t.onerror=t.onabort=function(){cb(false)}}catch(e){cb(false)}})}
+function getPic(p,cb){if(p.img)return cb(p.img);if(!p.pic)return cb(null);pics("readonly",function(s){return s.get(String(p.id))},function(ok,d){cb(ok&&d||null)})}
+function delPic(id){pics("readwrite",function(s){s.delete(String(id))},function(){})}
+// Move any pictures still inside S over to IndexedDB, then call cb.
+function stash(cb){var a=S.projects.filter(function(p){return p.img});(function nx(){var p=a.shift();if(!p)return cb();pics("readwrite",function(s){s.put(p.img,String(p.id))},function(ok){if(ok){p.pic=1;delete p.img}nx()})})()}
+// Delete pictures that no project uses anymore (after a restore).
+function tidy(){var ids=S.projects.map(function(p){return String(p.id)});pics("readwrite",function(s){var q=s.getAllKeys();q.onsuccess=function(){q.result.forEach(function(k){if(ids.indexOf(String(k))<0)s.delete(k)})}},function(){})}
+// Ask the browser not to clear this app's data when the phone runs low on space.
+function keep(){try{navigator.storage.persist().catch(function(){})}catch(e){}}
 var v=document.getElementById("v"),tab="proj",cur=null,curp=null,on=false,NS="http://www.w3.org/2000/svg";
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function $(i){return document.getElementById(i)}
@@ -98,30 +115,30 @@ function projects(){
   function by(id){return S.projects.filter(function(p){return p.id==id})[0]}
   v.querySelectorAll("[data-o]").forEach(function(b){b.onclick=function(){cur=by(b.dataset.o);show()}});
   v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){editP(by(b.dataset.e))}});
-  v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this project and its progress?",function(){S.projects=S.projects.filter(function(p){return p.id!=id});save();show()})}});
+  v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this project and its progress?",function(){S.projects=S.projects.filter(function(p){return p.id!=id});delPic(id);save();show()})}});
   $("fl").onchange=function(){var f=this.files[0];if(!f)return;$("msg").textContent="Reading picture...";loadPic(f,function(d,w,h){if(!d){$("msg").textContent="Couldn't read that picture.";return}pend=d;$("msg").textContent="";$("pv").innerHTML='<div class="m">\u2713 Picture added ('+w+" \u00d7 "+h+' px)</div><img src="'+d+'" style="max-width:100%;max-height:180px;margin:6px 0">'})};
   $("mk").onclick=function(){
     if(!pend){$("msg").textContent="Add a picture first.";return}
     var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>120||o.H>150){$("msg").textContent="Too big. The most is 120 stitches wide and 150 rows tall. Bigger charts get too laggy on a phone.";return}
-    $("msg").textContent="Building...";
-    convert(pend,o,function(g,c){var p={id:Date.now(),name:$("nm").value||"My chart",w:o.W,h:o.H,colors:c,grid:g,p:0,img:pend,cfg:{k:o.k,tr:o.tr,v:2}};S.projects.push(p);save();pend=null;cur=p;show()});
+    $("msg").textContent="Building...";keep();
+    convert(pend,o,function(g,c){var p={id:Date.now(),name:$("nm").value||"My chart",w:o.W,h:o.H,colors:c,grid:g,p:0,img:pend,cfg:{k:o.k,tr:o.tr,v:2}};S.projects.push(p);pend=null;stash(function(){save();cur=p;show()})});
   };
 }
-function editP(p){
+function editP(p){getPic(p,function(img){
   var cf=p.cfg||{k:2,tr:[0,0,0,0]};
-  v.innerHTML='<h2>Edit project</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(p.name)+'"></div>'+(p.img?'<img src="'+p.img+'" style="max-width:100%;max-height:180px;margin:6px 0">'+fields(p.w,p.h,cf.k,cf.tr)+'<div class="m">Changing the size or trim rebuilds the chart. If the size changes, your progress goes back to 0.</div>':'<div class="m">This chart has no picture saved, so only the name can change.</div>')+'<div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div><div id="msg" class="m"></div></div>';
-  if(p.img)$("sc").value=cf.k;
+  v.innerHTML='<h2>Edit project</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(p.name)+'"></div>'+(img?'<img src="'+img+'" style="max-width:100%;max-height:180px;margin:6px 0">'+fields(p.w,p.h,cf.k,cf.tr)+'<div class="m">Changing the size or trim rebuilds the chart. If the size changes, your progress goes back to 0.</div>':'<div class="m">This chart has no picture saved, so only the name can change.</div>')+'<div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div><div id="msg" class="m"></div></div>';
+  if(img)$("sc").value=cf.k;
   v.insertAdjacentHTML("beforeend",'<h2>Colors</h2><div class="card"><div class="m">Tap a color to change it. Your progress stays.</div><div class="r" id="cls"></div></div>');
   p.colors.forEach(function(c,i){var x=document.createElement("input");x.type="color";x.value=c;x.style.cssText="width:56px;height:44px;padding:2px";x.oninput=function(){p.colors[i]=x.value;save()};$("cls").appendChild(x)});
   $("cn").onclick=function(){show()};
   $("sv").onclick=function(){
     p.name=$("nm").value||p.name;
-    if(!p.img){save();show();return}
+    if(!img){save();show();return}
     var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>120||o.H>150){$("msg").textContent="Too big. The most is 120 stitches wide and 150 rows tall. Bigger charts get too laggy on a phone.";return}
     $("msg").textContent="Building...";
-    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(p.img,o,function(g,c){if(o.W!==p.w||o.H!==p.h)p.p=0;p.w=o.W;p.h=o.H;p.grid=g;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};save();cur=p;show()});
+    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(img,o,function(g,c){if(o.W!==p.w||o.H!==p.h)p.p=0;p.w=o.W;p.h=o.H;p.grid=g;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};save();cur=p;show()});
   };
-}
+})}
 /* ---------- settings ---------- */
 function settings(){
   var s=S.set;
@@ -129,9 +146,12 @@ function settings(){
   $("s0").value=s.pal||"linen";$("thm").textContent="Match phone is reading your phone as: "+((window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light")+".";$("s1").value=s.theme;$("s3").value=s.fs;$("s4").value=s.nt;
   function ch(){s.pal=$("s0").value;s.theme=$("s1").value;s.fs=+$("s3").value;s.nt=+$("s4").value;save();applySet()}
   v.insertAdjacentHTML("beforeend",'<h2>Backup</h2><div class="card"><div class="m">Copy your projects to move them into another copy of the app.</div><div class="r"><button class="b" id="bk1">Show backup</button><button class="b" id="bk2">Copy</button></div><textarea id="bkt" style="min-height:90px" placeholder="Your backup text shows here. To restore, paste a backup here and tap Restore."></textarea><div class="r"><button class="b p" id="bk3">Restore</button></div><div class="m" id="bkm"></div></div>');
-  $("bk1").onclick=function(){var t=$("bkt");t.value=JSON.stringify(S);$("bkm").textContent="Backup ready ("+Math.max(1,Math.round(t.value.length/1024))+" KB). Tap Copy."};
+  // A backup puts each picture back inside its project (img), so it restores in any version of the app.
+  $("bk1").onclick=function(){$("bkm").textContent="Getting your backup ready...";var o=JSON.parse(JSON.stringify(S)),a=o.projects.filter(function(p){return p.pic}),miss=0;
+    (function nx(){var p=a.shift();if(p)return getPic(p,function(d){delete p.pic;if(d)p.img=d;else miss++;nx()});
+      var t=$("bkt");if(!t)return;t.value=JSON.stringify(o);$("bkm").textContent="Backup ready ("+Math.max(1,Math.round(t.value.length/1024))+" KB). Tap Copy."+(miss?" "+miss+" chart picture"+(miss>1?"s":"")+" couldn't be added.":"")})()};
   $("bk2").onclick=function(){var t=$("bkt");if(!t.value){$("bkm").textContent="Tap Show backup first.";return}t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand("copy")}catch(e){}$("bkm").textContent=ok?"Copied.":"Text selected. Long-press it and tap Copy."};
-  $("bk3").onclick=function(){var o=null;try{o=JSON.parse($("bkt").value.trim())}catch(e){}if(!o||!o.projects){$("bkm").textContent="That doesn't look like a backup.";return}ask("Replace everything in this app with the backup?",function(){S=o;if(!S.pats)S.pats=[];if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};save();applySet();tab="proj";cur=null;show()})};
+  $("bk3").onclick=function(){var o=null;try{o=JSON.parse($("bkt").value.trim())}catch(e){}if(!o||!o.projects){$("bkm").textContent="That doesn't look like a backup.";return}ask("Replace everything in this app with the backup?",function(){S=o;if(!S.pats)S.pats=[];if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};keep();stash(function(){save();tidy();applySet();tab="proj";cur=null;show()})})};
   $("s0").onchange=ch;$("s1").onchange=ch;$("s3").onchange=ch;$("s4").onchange=ch;
   $("s2").oninput=function(){s.ac=this.value;save();applySet()};
   $("s2r").onclick=function(){s.ac="";save();applySet();settings()};
@@ -386,5 +406,7 @@ function help(){
   v.innerHTML="<h2>Guide & tips</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
 }
 applySet();show();
+$("warn").onclick=function(){this.style.display="none"};
+if(S.projects.some(function(p){return p.img}))stash(save);// move pictures saved by older versions out of localStorage
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 </script></body></html>
