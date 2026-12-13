@@ -36,7 +36,7 @@ I made Hook & Grid for my own crochet projects: a calm place to keep track of wh
 ## Good to know
 
 - **Your projects stay on your phone.** Nothing is sent anywhere, and nobody else can see them.
-- **Back them up.** Settings → Backup lets you copy everything, so you can move it to a new phone or keep a safe copy.
+- **Back them up.** Settings → Backup saves everything to a file, so you can keep a safe copy or send it to a new phone.
 - Importing a PDF pattern needs an internet connection. Everything else works offline.
 - Big charts can take a few seconds to build from the picture, so give it a moment.
 
