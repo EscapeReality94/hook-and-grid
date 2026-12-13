@@ -40,6 +40,10 @@ I made Hook & Grid for my own crochet projects: a calm place to keep track of wh
 - Importing a PDF pattern needs an internet connection. Everything else works offline.
 - Big charts can take a few seconds to build from the picture, so give it a moment.
 
+**Your pictures:** They stay on your device. Hook & Grid never uploads, stores, or sees them. Please only use images you own or have permission to use. You're responsible for the pictures you choose and what you make from them.
+
+Hook & Grid is a free hobby app, provided as is. See the license for details.
+
 If something doesn't work the way you'd expect, you're welcome to open an issue here and let me know.
 
 ## Made with a little help
@@ -51,3 +55,5 @@ I'm a crocheter, not a programmer or an artist, so Hook & Grid couldn't have hap
 Hook & Grid is free for your own crafting, hobbies, and any other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Please don't sell it or use it for business. 🙏
 
 Happy hooking! 🧶
+
+Required Notice: Copyright 2026 EscapeReality94 (github.com/EscapeReality94/hook-and-grid)
