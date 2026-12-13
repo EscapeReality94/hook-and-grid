@@ -33,8 +33,6 @@ input[type=text]{width:100%;box-sizing:border-box}
 #top .b{background:rgba(255,245,225,.12);color:var(--lt);border-color:rgba(246,236,217,.45);box-shadow:none}
 #top .b.on{background:#e0b04a;color:#2a231e;border-color:#e0b04a}
 #wm{text-align:center;padding:14px 0 4px}#wm b{display:block;font-family:Georgia,"Palatino Linotype",serif;letter-spacing:.1em;font-size:1.6em;color:var(--hd)}#wm small{opacity:.7;font-size:.8em}
-svg{width:100%;height:auto;display:block;touch-action:manipulation}
-svg text{fill:var(--fg);font-size:var(--nt,12px);text-anchor:middle;dominant-baseline:central;user-select:none}
 details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0}summary{font-weight:600}.cat>summary{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-size:1.1em}details details{background:var(--inp);margin:8px 0 0}
 textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:160px}
 .step{display:flex;gap:10px;padding:10px 6px;border-bottom:1px solid var(--bd2);cursor:pointer}.step i{font-style:normal;min-width:2em;text-align:right;opacity:.6}.step.done{opacity:.4;text-decoration:line-through}.step.cur{outline:3px solid #d9a441;outline-offset:-2px;background:rgba(217,164,65,.16)}
@@ -54,74 +52,95 @@ if(!S||!S.projects){var old=0;try{old=parseInt(localStorage.getItem("cat-bookmar
  S={projects:[],ctr:{st:0,rw:0},g:{st:25,sw:2.9,rw:2,sh:0.3,u:"in"}}}
 if(!S.pats)S.pats=[];
 if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};
-function save(){var ok=true;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=false}var w=document.getElementById("warn");if(w)w.style.display=ok?"none":"block"}
-/* ---------- chart pictures ----------
-   Pictures are big, so they're kept in IndexedDB, which has far more room than
-   localStorage (about 5 MB). A project with pic:1 has its picture there, saved
-   under its id. If IndexedDB isn't available, the picture stays in p.img like before. */
-var DB,DBQ=[];
+function save(){var ok=true;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){ok=false}var w=document.getElementById("warn");if(w)w.style.display=ok?"none":"block";return ok}
+/* ---------- chart pictures and squares ----------
+   Pictures and chart squares are big, so they're kept in IndexedDB, which has far more
+   room than localStorage (about 5 MB). That way a tap only saves the small project details.
+   A project with pic:1 has its picture there, saved under its id, and one with gr:1 has its
+   squares there, saved under "g" and its id: one byte per square, the number of its color.
+   If IndexedDB isn't available, they stay in p.img and p.grid like before. */
+var DB,DBQ=[],GR={};// GR: the squares of charts already loaded, by project id
 function db(cb){if(DB!==undefined)return cb(DB);DBQ.push(cb);if(DBQ.length>1)return;function end(d){DB=d;DBQ.splice(0).forEach(function(f){f(d)})}try{var q=indexedDB.open("hook-grid",1);q.onupgradeneeded=function(){q.result.createObjectStore("pics")};q.onsuccess=function(){end(q.result)};q.onerror=function(){end(null)}}catch(e){end(null)}}
 function pics(mode,fn,cb){db(function(d){if(!d)return cb(false);try{var t=d.transaction("pics",mode),q=fn(t.objectStore("pics"));t.oncomplete=function(){cb(true,q&&q.result)};t.onerror=t.onabort=function(){cb(false)}}catch(e){cb(false)}})}
 function getPic(p,cb){if(p.img)return cb(p.img);if(!p.pic)return cb(null);pics("readonly",function(s){return s.get(String(p.id))},function(ok,d){cb(ok&&d||null)})}
-function delPic(id){pics("readwrite",function(s){s.delete(String(id))},function(){})}
-// Move any pictures still inside S over to IndexedDB, then call cb.
-function stash(cb){var a=S.projects.filter(function(p){return p.img});(function nx(){var p=a.shift();if(!p)return cb();pics("readwrite",function(s){s.put(p.img,String(p.id))},function(ok){if(ok){p.pic=1;delete p.img}nx()})})()}
-// Delete pictures that no project uses anymore (after a restore).
-function tidy(){var ids=S.projects.map(function(p){return String(p.id)});pics("readwrite",function(s){var q=s.getAllKeys();q.onsuccess=function(){q.result.forEach(function(k){if(ids.indexOf(String(k))<0)s.delete(k)})}},function(){})}
+function delPic(id){delete GR[id];pics("readwrite",function(s){s.delete(String(id));s.delete("g"+id)},function(){})}
+// Squares as text, for backups and phones without IndexedDB: one character per square, 0-9 then a-z.
+// (Older versions wrote colors 10 and up as two characters, which scrambled those charts.)
+function pack(G,W,H){var r=[],i,x,s,A="0123456789abcdefghijklmnopqrstuvwxyz";for(i=0;i<H;i++){s="";for(x=0;x<W;x++)s+=A.charAt(G[i*W+x]);r.push(s)}return r}
+function unpack(rows,W,H){var G=new Uint8Array(W*H),i,x,s,c;for(i=0;i<H;i++){s=String(rows[i]||"");for(x=0;x<W;x++){c=s.charCodeAt(x);G[i*W+x]=c>47&&c<58?c-48:c>96&&c<123?c-87:0}}return G}
+function getGrid(p,cb){if(GR[p.id])return cb(GR[p.id]);if(p.grid)return cb(GR[p.id]=unpack(p.grid,p.w,p.h));if(!p.gr)return cb(null);pics("readonly",function(s){return s.get("g"+p.id)},function(ok,G){if(ok&&G&&G.length===p.w*p.h)GR[p.id]=G;cb(GR[p.id]||null)})}
+function putGrid(p,G,cb){GR[p.id]=G;pics("readwrite",function(s){s.put(G,"g"+p.id)},function(ok){if(ok){p.gr=1;delete p.grid}else{delete p.gr;p.grid=pack(G,p.w,p.h)}cb()})}
+// Move any pictures and squares still inside S over to IndexedDB, then call cb.
+function stash(cb){var a=S.projects.filter(function(p){return p.img||p.grid});(function nx(){var p=a.shift();if(!p)return cb();var G=p.grid&&unpack(p.grid,p.w,p.h);pics("readwrite",function(s){if(p.img)s.put(p.img,String(p.id));if(G)s.put(G,"g"+p.id)},function(ok){if(ok){if(p.img){p.pic=1;delete p.img}if(G){GR[p.id]=G;p.gr=1;delete p.grid}}nx()})})()}
+// Charts that older versions scrambled (ones made with more than 10 colors) are built again
+// from their picture with the same settings. Progress stays, and so do colors changed by hand.
+function repair(cb){var a=S.projects.filter(function(p){return p.grid&&(p.grid.length!==p.h||p.grid.some(function(s){return String(s).length!==p.w}))});(function nx(){var p=a.shift();if(!p)return cb();getPic(p,function(img){if(!img)return nx();var c=p.cfg||{},tr=c.tr||[0,0,0,0];convert(img,{W:p.w,H:p.h,k:c.k||p.colors.length,tr:tr},function(G,col){if(!G)return nx();p.grid=pack(G,p.w,p.h);delete GR[p.id];if(c.v!==2||col.length!==p.colors.length)p.colors=col;p.cfg={k:col.length,tr:tr,v:2};if(cur===p&&tab==="proj")show();nx()})})})()}
+// Data from older versions or a backup: fix scrambled charts, then move everything big out of S.
+function settle(cb){repair(function(){stash(cb)})}
+// Delete pictures and squares that no project uses anymore (after a restore).
+function tidy(){var ids=[];S.projects.forEach(function(p){ids.push(String(p.id),"g"+p.id)});pics("readwrite",function(s){var q=s.getAllKeys();q.onsuccess=function(){q.result.forEach(function(k){if(ids.indexOf(String(k))<0)s.delete(k)})}},function(){})}
 // Ask the browser not to clear this app's data when the phone runs low on space.
 function keep(){try{navigator.storage.persist().catch(function(){})}catch(e){}}
-var v=document.getElementById("v"),tab="proj",cur=null,curp=null,on=false,NS="http://www.w3.org/2000/svg";
+var v=document.getElementById("v"),tab="proj",cur=null,curp=null,on=false;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function $(i){return document.getElementById(i)}
 function nav(){var n=$("nav");n.innerHTML="";[["proj","Charts"],["pat","Patterns"],["ctr","Counter"],["gauge","Gauge"],["help","Guide"],["set","Settings"]].forEach(function(t){var b=document.createElement("button");b.textContent=t[1];b.className=tab===t[0]?"on":"";b.onclick=function(){tab=t[0];cur=null;curp=null;show()};n.appendChild(b)})}
 function show(){nav();$("wm").style.display=((tab==="proj"&&cur)||(tab==="pat"&&curp))?"none":"block";({proj:cur?track:projects,pat:curp?patTrack:patList,ctr:counter,gauge:gauge,help:help,set:settings})[tab]()}
 /* ---------- projects ---------- */
-var pend=null;
+var pend=null,pendF=null;
 function ask(m,y){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99";o.innerHTML='<div class="card" style="background:var(--bg);max-width:320px;margin:16px"><p>'+esc(m)+'</p><div class="r"><button class="b p" id="ay">Yes</button><button class="b" id="an">Cancel</button></div></div>';document.body.appendChild(o);o.querySelector("#ay").onclick=function(){o.remove();y()};o.querySelector("#an").onclick=function(){o.remove()}}
-function loadPic(f,cb){var img=new Image();img.onload=function(){var m=Math.min(1,900/Math.max(img.width,img.height)),cv=document.createElement("canvas");cv.width=Math.round(img.width*m);cv.height=Math.round(img.height*m);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);cb(cv.toDataURL("image/jpeg",.9),img.width,img.height)};img.onerror=function(){cb(null)};img.src=URL.createObjectURL(f)}
-function fields(W,H,k,tr){return'<div class="r"><label>Stitches wide <input type="number" id="sw" value="'+W+'" min="2" max="120"></label></div><div class="r"><label>Rows tall <input type="number" id="sh" value="'+H+'" min="2" max="150"></label></div><div class="r"><label>Colors (2 to 30) <input type="number" id="sc" value="'+k+'" min="2" max="30"></label></div><div class="m">Trim edges (%) to cut off borders or numbers:</div><div class="r"><label>Top <input type="number" id="t0" value="'+tr[0]+'" min="0" max="40"></label><label>Bottom <input type="number" id="t1" value="'+tr[1]+'" min="0" max="40"></label></div><div class="r"><label>Left <input type="number" id="t2" value="'+tr[2]+'" min="0" max="40"></label><label>Right <input type="number" id="t3" value="'+tr[3]+'" min="0" max="40"></label></div>'}
-function rd(){return{W:+$("sw").value,H:+$("sh").value,k:Math.max(2,Math.min(30,Math.round(+$("sc").value)||2)),tr:[0,1,2,3].map(function(i){return Math.max(0,Math.min(40,+$("t"+i).value||0))})}}
+// The picture is kept up to 900 px on its long side, or bigger for big charts (cap), so each square still gets a few pixels.
+function loadPic(f,cb,cap){var img=new Image();img.onload=function(){var m=Math.min(1,(cap||900)/Math.max(img.width,img.height)),cv=document.createElement("canvas");cv.width=Math.round(img.width*m);cv.height=Math.round(img.height*m);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);cb(cv.toDataURL("image/jpeg",.9),img.width,img.height)};img.onerror=function(){cb(null)};img.src=URL.createObjectURL(f)}
+function fields(W,H,k,tr){return'<div class="r"><label>Stitches wide <input type="number" id="sw" value="'+W+'" min="2" max="500"></label></div><div class="r"><label>Rows tall <input type="number" id="sh" value="'+H+'" min="2" max="600"></label></div><div class="r"><label>Colors (2 to 30) <input type="number" id="sc" value="'+k+'" min="2" max="30"></label></div><div class="m">Trim edges (%) to cut off borders or numbers:</div><div class="r"><label>Top <input type="number" id="t0" value="'+tr[0]+'" min="0" max="40"></label><label>Bottom <input type="number" id="t1" value="'+tr[1]+'" min="0" max="40"></label></div><div class="r"><label>Left <input type="number" id="t2" value="'+tr[2]+'" min="0" max="40"></label><label>Right <input type="number" id="t3" value="'+tr[3]+'" min="0" max="40"></label></div>'}
+function rd(){return{W:Math.round(+$("sw").value),H:Math.round(+$("sh").value),k:Math.max(2,Math.min(30,Math.round(+$("sc").value)||2)),tr:[0,1,2,3].map(function(i){return Math.max(0,Math.min(40,+$("t"+i).value||0))})}}
+// Turns a picture into squares (one byte each, the number of its color) and a list of colors.
 function convert(d,o,cb){
-  var img=new Image();img.onload=function(){
-    var W=o.W,H=o.H,k=o.k,tr=o.tr,cv=document.createElement("canvas");cv.width=img.width;cv.height=img.height;var cx=cv.getContext("2d");cx.drawImage(img,0,0);
-    var sx=img.width*tr[2]/100,sy=img.height*tr[0]/100,sw=img.width*(1-(tr[2]+tr[3])/100),sh=img.height*(1-(tr[0]+tr[1])/100),cw=sw/W,ch=sh/H,cells=[];
-    for(var r=0;r<H;r++)for(var c=0;c<W;c++){
-      var x=Math.floor(sx+c*cw+cw*.3),y=Math.floor(sy+r*ch+ch*.3),w=Math.max(1,Math.floor(cw*.4)),h=Math.max(1,Math.floor(ch*.4));
-      var dd=cx.getImageData(x,y,w,h).data,s=[0,0,0],n=0;
-      for(var i=0;i<dd.length;i+=4){s[0]+=dd[i];s[1]+=dd[i+1];s[2]+=dd[i+2];n++}
-      cells.push([s[0]/n,s[1]/n,s[2]/n]);
-    }
-    var bins={},cen=[];
-    cells.forEach(function(c){var key=(c[0]>>4)+","+(c[1]>>4)+","+(c[2]>>4),b=bins[key]||(bins[key]={s:[0,0,0],n:0});b.s[0]+=c[0];b.s[1]+=c[1];b.s[2]+=c[2];b.n++});
-    var bl=Object.keys(bins).map(function(q){var b=bins[q];return{c:[b.s[0]/b.n,b.s[1]/b.n,b.s[2]/b.n],n:b.n}}),big=bl.filter(function(b){return b.n>=Math.max(2,cells.length*.004)});if(!big.length)big=bl;
+  var img=new Image();img.onerror=function(){cb(null)};img.onload=function(){
+    var W=o.W,H=o.H,k=o.k,tr=o.tr,IW=img.width,IH=img.height,cv=document.createElement("canvas");cv.width=IW;cv.height=IH;var cx=cv.getContext("2d");cx.drawImage(img,0,0);
+    // Each square's color is the average of the middle of its patch of the picture. The picture is read in one go.
+    var px=cx.getImageData(0,0,IW,IH).data,M=W*H,cR=new Float64Array(M),cG=new Float64Array(M),cB=new Float64Array(M),
+        sx=IW*tr[2]/100,sy=IH*tr[0]/100,sw=IW*(1-(tr[2]+tr[3])/100),sh=IH*(1-(tr[0]+tr[1])/100),cw=sw/W,ch=sh/H,
+        w=Math.max(1,Math.floor(cw*.4)),h=Math.max(1,Math.floor(ch*.4)),n=w*h,r,c,x,y,i,j,q,s0,s1,s2,xx,yy;
+    for(r=0;r<H;r++){y=Math.floor(sy+r*ch+ch*.3);for(c=0;c<W;c++){x=Math.floor(sx+c*cw+cw*.3);s0=s1=s2=0;
+      for(yy=y;yy<y+h;yy++)for(xx=x;xx<x+w;xx++)if(xx<IW&&yy<IH){i=(yy*IW+xx)*4;s0+=px[i];s1+=px[i+1];s2+=px[i+2]}
+      j=r*W+c;cR[j]=s0/n;cG[j]=s1/n;cB[j]=s2/n}}
+    // Starting colors: the most common ones, spread as far apart as possible.
+    var bins={},bl=[],cen=[];
+    for(j=0;j<M;j++){q=(cR[j]>>4)*256+(cG[j]>>4)*16+(cB[j]>>4);var b=bins[q];if(!b){b=bins[q]={s:[0,0,0],n:0};bl.push(b)}b.s[0]+=cR[j];b.s[1]+=cG[j];b.s[2]+=cB[j];b.n++}
+    bl=bl.map(function(b){return{c:[b.s[0]/b.n,b.s[1]/b.n,b.s[2]/b.n],n:b.n}});var big=bl.filter(function(b){return b.n>=Math.max(2,M*.004)});if(!big.length)big=bl;
     big.sort(function(a,b){return b.n-a.n});cen.push(big[0].c.slice());
     function d2(a,b){return(a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2])}
     while(cen.length<k&&cen.length<big.length){var bi=null,bd=-1;big.forEach(function(b){var m=1e9;cen.forEach(function(q){m=Math.min(m,d2(b.c,q))});if(m>bd){bd=m;bi=b}});cen.push(bi.c.slice())}
-    while(cen.length<k)cen.push(cells[0].slice());
-    var asg=[];
+    while(cen.length<k)cen.push([cR[0],cG[0],cB[0]]);
+    // Then 10 rounds of k-means: give each square its nearest color, then move each color to the average of its squares.
+    var asg=new Uint8Array(M),kR=new Float64Array(k),kG=new Float64Array(k),kB=new Float64Array(k),sR=new Float64Array(k),sG=new Float64Array(k),sB=new Float64Array(k),kN=new Float64Array(k);
     for(var it=0;it<10;it++){
-      asg=cells.map(function(c){var b=0,bd=1e9;cen.forEach(function(q,qi){var e=(c[0]-q[0])*(c[0]-q[0])+(c[1]-q[1])*(c[1]-q[1])+(c[2]-q[2])*(c[2]-q[2]);if(e<bd){bd=e;b=qi}});return b});
-      cen=cen.map(function(q,qi){var s=[0,0,0],n=0;cells.forEach(function(c,ci){if(asg[ci]===qi){s[0]+=c[0];s[1]+=c[1];s[2]+=c[2];n++}});return n?[s[0]/n,s[1]/n,s[2]/n]:q});
+      for(q=0;q<k;q++){kR[q]=cen[q][0];kG[q]=cen[q][1];kB[q]=cen[q][2];sR[q]=sG[q]=sB[q]=kN[q]=0}
+      for(j=0;j<M;j++){var a0=cR[j],a1=cG[j],a2=cB[j],bq=0,be=1e9,e,f0,f1,f2;
+        for(q=0;q<k;q++){f0=a0-kR[q];f1=a1-kG[q];f2=a2-kB[q];e=f0*f0+f1*f1+f2*f2;if(e<be){be=e;bq=q}}
+        asg[j]=bq;sR[bq]+=a0;sG[bq]+=a1;sB[bq]+=a2;kN[bq]++}
+      cen=cen.map(function(v,q){return kN[q]?[sR[q]/kN[q],sG[q]/kN[q],sB[q]/kN[q]]:v});
     }
-    var grid=[];for(var r=0;r<H;r++)grid.push(asg.slice(r*W,(r+1)*W).join(""));
-    cb(grid,cen.map(function(q){return"#"+q.map(function(x){return("0"+Math.round(x).toString(16)).slice(-2)}).join("")}));
+    cb(asg,cen.map(function(q){return"#"+q.map(function(x){return("0"+Math.round(x).toString(16)).slice(-2)}).join("")}));
   };img.src=d;
 }
 function projects(){
   var h="<h2>Projects</h2>";
   S.projects.forEach(function(p){var pct=Math.round(100*p.p/(p.w*p.h));h+='<div class="card"><b>'+esc(p.name)+'</b><div class="m">'+p.w+" wide \u00d7 "+p.h+" rows \u00b7 "+pct+'% done</div><div class="r"><button class="b p" data-o="'+p.id+'">Open</button><button class="b" data-e="'+p.id+'">Edit</button><button class="b" data-d="'+p.id+'">Delete</button></div></div>'});
   h+='<h2>New project from a picture</h2><div class="card"><div class="r"><input type="text" id="nm" placeholder="Project name"></div><div class="r"><input type="file" id="fl" accept="image/*"></div><div id="pv"></div>'+fields(25,40,2,[0,0,0,0])+'<div class="r"><button class="b p" id="mk">Create</button></div><div id="msg" class="m"></div></div>';
-  v.innerHTML=h;pend=null;
+  v.innerHTML=h;pend=pendF=null;
   function by(id){return S.projects.filter(function(p){return p.id==id})[0]}
   v.querySelectorAll("[data-o]").forEach(function(b){b.onclick=function(){cur=by(b.dataset.o);show()}});
   v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){editP(by(b.dataset.e))}});
-  v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this project and its progress?",function(){S.projects=S.projects.filter(function(p){return p.id!=id});delPic(id);save();show()})}});
-  $("fl").onchange=function(){var f=this.files[0];if(!f)return;$("msg").textContent="Reading picture...";loadPic(f,function(d,w,h){if(!d){$("msg").textContent="Couldn't read that picture.";return}pend=d;$("msg").textContent="";$("pv").innerHTML='<div class="m">\u2713 Picture added ('+w+" \u00d7 "+h+' px)</div><img src="'+d+'" style="max-width:100%;max-height:180px;margin:6px 0">'})};
+  v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this project and its progress?",function(){S.projects=S.projects.filter(function(p){return p.id!=id});if(save())delPic(id);show()})}});
+  $("fl").onchange=function(){var f=this.files[0];if(!f)return;$("msg").textContent="Reading picture...";loadPic(f,function(d,w,h){if(!d){$("msg").textContent="Couldn't read that picture.";return}pend=d;pendF=f;$("msg").textContent="";$("pv").innerHTML='<div class="m">\u2713 Picture added ('+w+" \u00d7 "+h+' px)</div><img src="'+d+'" style="max-width:100%;max-height:180px;margin:6px 0">'})};
   $("mk").onclick=function(){
     if(!pend){$("msg").textContent="Add a picture first.";return}
-    var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>120||o.H>150){$("msg").textContent="Too big. The most is 120 stitches wide and 150 rows tall. Bigger charts get too laggy on a phone.";return}
+    var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>500||o.H>600){$("msg").textContent="Too big. The most is 500 stitches wide and 600 rows tall.";return}
     $("msg").textContent="Building...";keep();
-    convert(pend,o,function(g,c){var p={id:Date.now(),name:$("nm").value||"My chart",w:o.W,h:o.H,colors:c,grid:g,p:0,img:pend,cfg:{k:o.k,tr:o.tr,v:2}};S.projects.push(p);pend=null;stash(function(){save();cur=p;show()})});
+    var nm=$("nm").value||"My chart",cap=Math.min(2400,6*Math.max(o.W,o.H));
+    function mk(img){convert(img,o,function(G,c){if(!G){var m=$("msg");if(m)m.textContent="Couldn't read that picture.";return}var p={id:Date.now(),name:nm,w:o.W,h:o.H,colors:c,p:0,img:img,cfg:{k:o.k,tr:o.tr,v:2}};S.projects.push(p);pend=pendF=null;stash(function(){putGrid(p,G,function(){save();cur=p;show()})})})}
+    if(pendF&&cap>900)loadPic(pendF,function(d){mk(d||pend)},cap);else mk(pend);
   };
 }
 function editP(p){getPic(p,function(img){
@@ -134,9 +153,9 @@ function editP(p){getPic(p,function(img){
   $("sv").onclick=function(){
     p.name=$("nm").value||p.name;
     if(!img){save();show();return}
-    var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>120||o.H>150){$("msg").textContent="Too big. The most is 120 stitches wide and 150 rows tall. Bigger charts get too laggy on a phone.";return}
+    var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>500||o.H>600){$("msg").textContent="Too big. The most is 500 stitches wide and 600 rows tall.";return}
     $("msg").textContent="Building...";
-    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(img,o,function(g,c){if(o.W!==p.w||o.H!==p.h)p.p=0;p.w=o.W;p.h=o.H;p.grid=g;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};save();cur=p;show()});
+    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(img,o,function(G,c){if(!G){var m=$("msg");if(m)m.textContent="Couldn't read the picture.";return}if(o.W!==p.w||o.H!==p.h)p.p=0;p.w=o.W;p.h=o.H;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};putGrid(p,G,function(){save();cur=p;show()})});
   };
 })}
 /* ---------- settings ---------- */
@@ -146,12 +165,12 @@ function settings(){
   $("s0").value=s.pal||"linen";$("thm").textContent="Match phone is reading your phone as: "+((window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light")+".";$("s1").value=s.theme;$("s3").value=s.fs;$("s4").value=s.nt;
   function ch(){s.pal=$("s0").value;s.theme=$("s1").value;s.fs=+$("s3").value;s.nt=+$("s4").value;save();applySet()}
   v.insertAdjacentHTML("beforeend",'<h2>Backup</h2><div class="card"><div class="m">Copy your projects to move them into another copy of the app.</div><div class="r"><button class="b" id="bk1">Show backup</button><button class="b" id="bk2">Copy</button></div><textarea id="bkt" style="min-height:90px" placeholder="Your backup text shows here. To restore, paste a backup here and tap Restore."></textarea><div class="r"><button class="b p" id="bk3">Restore</button></div><div class="m" id="bkm"></div></div>');
-  // A backup puts each picture back inside its project (img), so it restores in any version of the app.
-  $("bk1").onclick=function(){$("bkm").textContent="Getting your backup ready...";var o=JSON.parse(JSON.stringify(S)),a=o.projects.filter(function(p){return p.pic}),miss=0;
-    (function nx(){var p=a.shift();if(p)return getPic(p,function(d){delete p.pic;if(d)p.img=d;else miss++;nx()});
-      var t=$("bkt");if(!t)return;t.value=JSON.stringify(o);$("bkm").textContent="Backup ready ("+Math.max(1,Math.round(t.value.length/1024))+" KB). Tap Copy."+(miss?" "+miss+" chart picture"+(miss>1?"s":"")+" couldn't be added.":"")})()};
+  // A backup puts each picture and the squares back inside their project (img, grid), so it restores in any version of the app.
+  $("bk1").onclick=function(){$("bkm").textContent="Getting your backup ready...";var o=JSON.parse(JSON.stringify(S)),a=o.projects.slice(),miss=0,gm=0;
+    (function nx(){var p=a.shift();if(p)return getPic(p,function(d){if(p.pic){delete p.pic;if(d)p.img=d;else miss++}getGrid(p,function(G){if(p.gr){delete p.gr;if(G)p.grid=pack(G,p.w,p.h);else gm++}nx()})});
+      var t=$("bkt");if(!t)return;t.value=JSON.stringify(o);$("bkm").textContent="Backup ready ("+Math.max(1,Math.round(t.value.length/1024))+" KB). Tap Copy."+(miss?" "+miss+" chart picture"+(miss>1?"s":"")+" couldn't be added.":"")+(gm?" "+gm+" chart"+(gm>1?"s":"")+" couldn't be added.":"")})()};
   $("bk2").onclick=function(){var t=$("bkt");if(!t.value){$("bkm").textContent="Tap Show backup first.";return}t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand("copy")}catch(e){}$("bkm").textContent=ok?"Copied.":"Text selected. Long-press it and tap Copy."};
-  $("bk3").onclick=function(){var o=null;try{o=JSON.parse($("bkt").value.trim())}catch(e){}if(!o||!o.projects){$("bkm").textContent="That doesn't look like a backup.";return}ask("Replace everything in this app with the backup?",function(){S=o;if(!S.pats)S.pats=[];if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};keep();stash(function(){save();tidy();applySet();tab="proj";cur=null;show()})})};
+  $("bk3").onclick=function(){var o=null;try{o=JSON.parse($("bkt").value.trim())}catch(e){}if(!o||!o.projects){$("bkm").textContent="That doesn't look like a backup.";return}ask("Replace everything in this app with the backup?",function(){S=o;if(!S.pats)S.pats=[];if(!S.set)S.set={theme:"auto",ac:"",fs:16,nt:12};keep();GR={};settle(function(){if(save())tidy();applySet();tab="proj";cur=null;show()})})};
   $("s0").onchange=ch;$("s1").onchange=ch;$("s3").onchange=ch;$("s4").onchange=ch;
   $("s2").oninput=function(){s.ac=this.value;save();applySet()};
   $("s2r").onclick=function(){s.ac="";save();applySet();settings()};
@@ -179,74 +198,111 @@ function applySet(){var r=document.documentElement,s=S.set,p=(PAL[s.pal]||PAL.li
  if(s.ac){r.style.setProperty("--ac",s.ac);var n=parseInt(s.ac.slice(1),16),l=((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11;r.style.setProperty("--on",l>140?"#000":"#fff");r.style.setProperty("--ind",s.ac)}
  r.style.setProperty("--fs",s.fs+"px");r.style.setProperty("--nt",s.nt+"px")}
 /* ---------- tracker ---------- */
+var TCV;
 function track(){
-  var P=cur,W=P.w,N=P.h,C=20,ML=30,MT=24,VW=ML*2+W*C,VH=MT*2+N*C;S.zoom=1;
-  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="position:relative;overflow:auto;scrollbar-gutter:stable;touch-action:pan-x pan-y"><svg id="svg" viewBox="0 0 '+VW+' '+VH+'" style="will-change:transform"></svg><div id="sz" style="display:none"></div></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
-  var svg=$("svg"),zw=$("zw"),SC=P.colors.map(function(c){var n=parseInt(c.slice(1),16);return(((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11)>170?"rgba(0,0,0,.3)":"rgba(255,255,255,.55)"});
+  var P=cur,G=GR[P.id];
+  if(!G)return getGrid(P,function(g){if(cur!==P||tab!=="proj")return;if(g)return track();v.innerHTML='<div class="card"><p>This chart couldn\'t be opened. Close the app, open it again and try once more.</p><div class="r"><button class="b" id="nogr">Back</button></div></div>';$("nogr").onclick=function(){cur=null;show()}});
+  var W=P.w,N=P.h,C=20,ML=30,MT=24,VW=ML*2+W*C,VH=MT*2+N*C;S.zoom=1;
+  v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button><button class="b" id="zo" style="padding:9px 12px">\u2212</button><button class="b" id="zi" style="padding:9px 12px">+</button></div><div id="zw" style="position:relative;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;touch-action:pan-x pan-y"><div id="pad" style="position:relative;overflow:hidden;touch-action:pan-x pan-y;will-change:transform"><canvas id="cv" style="position:absolute;left:0;top:0"></canvas></div><div id="sz" style="display:none"></div></div><div class="r"><button class="b" id="ed">Edit project</button><button class="b" id="nt">Notes</button><button class="b" id="rs">Reset progress</button></div><div class="card" id="ntv" style="white-space:pre-wrap;cursor:pointer;min-height:3em"></div>';
+  var pad=$("pad"),cv=$("cv"),g=cv.getContext("2d"),zw=$("zw"),LUM=P.colors.map(function(c){var n=parseInt(c.slice(1),16);return((n>>16)&255)*.3+((n>>8)&255)*.59+(n&255)*.11});
+  /* How the chart is drawn. Every square is one pixel of a small picture (BM), which gets stretched to
+     the zoom level with sharp edges, and BS holds the thin border colour of each square the same way.
+     Only the part of the chart on screen, plus half a screen around it, is drawn into the canvas, so a
+     huge chart takes about as long to draw as a small one (the margin shrinks if the canvas would go
+     over 12 million pixels, under Safari's limit). When scrolling gets near the canvas's edge, it moves
+     and is drawn again (place). The page is laid out in chart units: one square is C units. */
+  var ZS=1,PW=0,PH=0,CL=0,CT=0,CW=0,CH=0,CR=1,dirty=1,rq=0,cq=0,BM,BS,BL=.115;
+  if(TCV)TCV.width=TCV.height=0;TCV=cv; // frees the last chart's canvas memory, which Safari is slow to give back
   function maxZ(){return Math.max(4,55/(zw.clientWidth*C/VW))}
-  // The chart gets an exact size in pixels: with a % size the browser redraws all of it whenever anything else on the page changes, which made taps slow.
-  function zset(z){z=Math.max(1,Math.min(maxZ(),z));S.zoom=z;var w=zw.clientWidth*z;svg.style.width=w+"px";svg.style.height=(w*VH/VW)+"px"}
+  function zset(z){z=Math.max(1,Math.min(maxZ(),z));S.zoom=z;PW=zw.clientWidth*z;PH=PW*VH/VW;ZS=PW/VW;pad.style.width=PW+"px";pad.style.height=PH+"px";dirty=1;req()}
   function steps(){var m=maxZ(),a=[1],z=1;while(z*1.5<m){z*=1.5;a.push(z)}a.push(m);return a}
   function fit(){if(!$("zw"))return;zw.style.maxHeight=Math.max(200,window.innerHeight-$("top").offsetHeight-$("nav").offsetHeight-16)+"px";zset(S.zoom||1)}
   window.onresize=fit;fit();
-  function focusCur(){if(P.p>=N*W)return;var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,xi=r%2===1?W-1-j:j,s=svg.clientWidth/VW,sr=svg.getBoundingClientRect(),zr=zw.getBoundingClientRect();zw.scrollLeft=(xOf(xi)+C/2)*s-zw.clientWidth/2;zw.scrollTop+=sr.top+(yOf(r)+C/2)*s-(zr.top+zr.height/2)}
+  function focusCur(){if(P.p>=N*W)return;var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,xi=r%2===1?W-1-j:j,s=ZS,sr=pad.getBoundingClientRect(),zr=zw.getBoundingClientRect();zw.scrollLeft=(xOf(xi)+C/2)*s-zw.clientWidth/2;zw.scrollTop+=sr.top+(yOf(r)+C/2)*s-(zr.top+zr.height/2)}
   function zoom(d){var z=S.zoom||1,a=steps(),n=d>0?a.filter(function(q){return q>z*1.02})[0]:a.filter(function(q){return q<z/1.02}).pop();if(n){zset(n);save();focusCur()}}
   zset(S.zoom||1);if((S.zoom||1)>1)setTimeout(focusCur,50);
+  function req(){if(!rq){rq=1;requestAnimationFrame(place)}}
+  zw.addEventListener("scroll",req,{passive:true});
+  function off(s,v,c,n,p,o){return(s<c+o/2&&c>0)||(s+v>c+n-o/2&&c+n<p)}
+  function place(){rq=0;if(pd||$("pad")!==pad)return;var vw=zw.clientWidth,vh=zw.clientHeight,sl=zw.scrollLeft,st=zw.scrollTop,r=window.devicePixelRatio||1,f=Math.min(1,Math.max(0,Math.sqrt(12e6/(vw*vh*r*r))-1)),ox=vw/2*f,oy=vh/2*f;
+    if(!dirty&&!off(sl,vw,CL,CW,PW,ox)&&!off(st,vh,CT,CH,PH,oy))return;
+    CR=r;CW=Math.min(PW,vw+2*ox);CH=Math.min(PH,vh+2*oy);CL=Math.floor(Math.max(0,Math.min(PW-CW,sl-ox))*r)/r;CT=Math.floor(Math.max(0,Math.min(PH-CH,st-oy))*r)/r;CW+=1/r;CH+=1/r;dirty=0;draw()}
+  function draw(){
+    var r=CR,s=ZS*r,bw=Math.ceil(CW*r),bh=Math.ceil(CH*r),NT=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nt"))||12,i,k,x,y;
+    if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh}
+    cv.style.width=bw/r+"px";cv.style.height=bh/r+"px";cv.style.left=CL+"px";cv.style.top=CT+"px";
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,bw,bh);g.setTransform(s,0,0,s,-CL*r,-CT*r);g.imageSmoothingEnabled=false;
+    // what part of the chart the canvas shows, in chart units, and which columns (c0-c1) and rows from the top (i0-i1) that is
+    var u0=CL/ZS-C,u1=(CL+CW)/ZS+C,v0=CT/ZS-C,v1=(CT+CH)/ZS+C,c0=Math.max(0,Math.floor((u0-ML)/C)),c1=Math.min(W-1,Math.floor((u1-ML)/C)),i0=Math.max(0,Math.floor((v0-MT)/C)),i1=Math.min(N-1,Math.floor((v1-MT)/C)),nc=c1-c0+1,ni=i1-i0+1,x0=xOf(c0),y0=MT+i0*C,R=Math.floor(P.p/W)+1,j=P.p-(R-1)*W,tx=NT*s>=1.5;
+    if(nc>0&&ni>0){
+      g.drawImage(BM,c0,i0,nc,ni,x0,y0,nc*C,ni*C);
+      /* Square borders: BS shown through thin strips along the grid lines, 1 unit wide plus about a
+         quarter of a screen pixel, which is how thick the browser drew them before (it shows even very
+         thin lines as faint 1-pixel lines). The old squares also overlapped a little: the square drawn
+         later (the one to the right, or above) covered the other half of the border too, so that half
+         is shaded twice. */
+      var e=.5+BL/s;strips(1,1,-e,e,0,0);strips(2,0,-e,0,-e,0);strips(0,2,0,e,0,e)
+    }
+    function strips(vl,hl,a,b,dx,dy){g.save();g.beginPath();
+      if(vl)for(i=Math.max(c0,vl-1);i<=Math.min(c1+1,W+1-vl);i++)g.rect(xOf(i)+a,y0-e,b-a,ni*C+2*e);
+      if(hl)for(i=Math.max(i0,hl-1);i<=Math.min(i1+1,N+1-hl);i++)g.rect(x0-e,MT+i*C+a,nc*C+2*e,b-a);
+      g.clip();g.drawImage(BS,c0,i0,nc+2,ni+2,x0-C+dx,y0-C+dy,(nc+2)*C,(ni+2)*C);g.restore()}
+    g.font=NT+"px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle=getComputedStyle(zw).color;
+    if(tx)for(i=i0;i<=i1;i++){k=N-i;x=k%2?VW-ML/2:ML/2;if(x>u0-ML&&x<u1+ML)g.fillText(k,x,MT+i*C+C/2)}
+    if(tx&&(v0<MT||v1>VH-MT))for(i=c0;i<=c1;i++){x=xOf(i)+C/2;g.fillText(W-i,x,MT/2);g.fillText(W-i,x,VH-MT/2)}
+    // finished rows are shaded: all full rows in one go, then the row in progress
+    g.fillStyle="rgba(0,0,0,.4)";if(R>1)g.fillRect(ML,yOf(R-1),W*C,(R-1)*C);if(j>0&&R<=N)g.fillRect(R%2?xOf(W-j):ML,yOf(R),j*C,C);
+    // lines every 5 squares (grey) and 10 squares (black)
+    function lines(h){[["#9a9a9a",1],["#000",0]].forEach(function(z){g.strokeStyle=z[0];g.beginPath();for(var t=5;t<(h?N:W);t+=5)if(t%10?z[1]:!z[1]){if(h){var yy=yOf(t);if(yy>v0&&yy<v1){g.moveTo(ML,yy);g.lineTo(VW-ML,yy)}}else{var xx=xOf(W-t);if(xx>u0&&xx<u1){g.moveTo(xx,MT);g.lineTo(xx,VH-MT)}}}g.stroke()})}
+    g.lineWidth=2;lines(0);lines(1);
+    /* The dashed line along finished stitches. Only the part on screen is drawn; a cut start moves by
+       whole dash lengths (11 units), so the dashes stay where they'd be. When dashes would be too small
+       to see, the line is drawn solid at the same overall strength instead (much quicker). */
+    var H=[],V=[],dsh=11*s>=4;
+    for(i=i0;i<=i1;i++){k=N-i;var n=Math.max(0,Math.min(W,P.p-(k-1)*W));if(!n)continue;
+      var odd=k%2===1,yy=yOf(k)+C/2,xs=odd?xOf(W-1)+C/2:xOf(0)+C/2,xe=odd?xOf(W-n)+C/2:xOf(n-1)+C/2,a=xs,b=xe;
+      if(odd){if(xe>u1||xs<u0)continue;if(a>u1)a-=Math.floor((a-u1)/11)*11;b=Math.max(b,u0)}else{if(xs>u1||xe<u0)continue;if(a<u0)a+=Math.floor((u0-a)/11)*11;b=Math.min(b,u1)}
+      H.push([a,yy,b,yy]);if(n===W&&k<N&&xe>=u0&&xe<=u1)V.push([xe,yy,xe,yy-C])}
+    function dash(L){if(!L.length)return;[["#000",5],["#fff",2.5]].forEach(function(z){g.strokeStyle=z[0];g.lineWidth=z[1];g.globalAlpha=dsh?1:7/11;g.setLineDash(dsh?[7,4]:[]);g.beginPath();L.forEach(function(q){g.moveTo(q[0],q[1]);g.lineTo(q[2],q[3])});g.stroke()});g.globalAlpha=1;g.setLineDash([])}
+    dash(H);dash(V);
+    if(P.p<N*W){g.strokeStyle="#ffd400";g.lineWidth=3;g.strokeRect(xOf(R%2?W-1-j:j)+1.5,yOf(R)+1.5,C-3,C-3)}
+  }
   /* Pinch zoom: while the fingers move, the chart is only stretched (a CSS transform, which the phone
      does without redrawing anything). When they lift, it's redrawn once at the new size, keeping the
      spot under the fingers in place. Meanwhile sz holds the scroll area at its old size, so the view
-     can't jump when zooming out. */
-  var pd=0,pz=1,ps=1,mz=4,o0,m0,m1,sz=$("sz");svg.style.touchAction="pan-x pan-y";
+     can't jump when zooming out. If zooming out shows more than the canvas holds, cover() redraws it
+     bigger, at a lower resolution that still looks sharp at the shrunken size. */
+  var pd=0,pz=1,ps=1,mz=4,o0,m0,m1,sz=$("sz");
   function dist(e){var a=e.touches[0],b=e.touches[1];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
   function mid(e){return[(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2]}
-  zw.addEventListener("touchstart",function(e){if(e.touches.length!==2)return;var sr=svg.getBoundingClientRect();pd=dist(e);pz=S.zoom||1;ps=1;mz=maxZ();m0=m1=mid(e);o0=[m0[0]-sr.left,m0[1]-sr.top];svg.style.transformOrigin=o0[0]+"px "+o0[1]+"px";sz.style.cssText="position:absolute;width:1px;height:1px;left:"+(sr.width-1)+"px;top:"+(sr.height-1)+"px"},{passive:true});
-  zw.addEventListener("touchmove",function(e){if(e.touches.length!==2||!pd)return;e.preventDefault();ps=Math.max(1,Math.min(mz,pz*dist(e)/pd))/pz;m1=mid(e);svg.style.transform="translate("+(m1[0]-m0[0])+"px,"+(m1[1]-m0[1])+"px) scale("+ps+")"},{passive:false});
-  function pinchEnd(e){if(e.touches.length>1||!pd)return;pd=0;var r=zw.getBoundingClientRect();svg.style.transform="";zset(pz*ps);zw.scrollLeft=o0[0]*ps-(m1[0]-r.left);zw.scrollTop=o0[1]*ps-(m1[1]-r.top);sz.style.cssText="display:none";save()}
+  zw.addEventListener("touchstart",function(e){if(e.touches.length!==2)return;var sr=pad.getBoundingClientRect();pd=dist(e);pz=S.zoom||1;ps=1;mz=maxZ();m0=m1=mid(e);o0=[m0[0]-sr.left,m0[1]-sr.top];pad.style.transformOrigin=o0[0]+"px "+o0[1]+"px";sz.style.cssText="position:absolute;width:1px;height:1px;left:"+(sr.width-1)+"px;top:"+(sr.height-1)+"px"},{passive:true});
+  zw.addEventListener("touchmove",function(e){if(e.touches.length!==2||!pd)return;e.preventDefault();ps=Math.max(1,Math.min(mz,pz*dist(e)/pd))/pz;m1=mid(e);pad.style.transform="translate("+(m1[0]-m0[0])+"px,"+(m1[1]-m0[1])+"px) scale("+ps+")";if(!cq){cq=1;requestAnimationFrame(cover)}},{passive:false});
+  function cover(){cq=0;if(!pd)return;var vw=zw.clientWidth,vh=zw.clientHeight,sl=zw.scrollLeft,st=zw.scrollTop,tx=m1[0]-m0[0],ty=m1[1]-m0[1],
+      x0=Math.max(0,o0[0]+(sl-o0[0]-tx)/ps),x1=Math.min(PW,o0[0]+(sl+vw-o0[0]-tx)/ps),y0=Math.max(0,o0[1]+(st-o0[1]-ty)/ps),y1=Math.min(PH,o0[1]+(st+vh-o0[1]-ty)/ps),mx=(x1-x0)/4,my=(y1-y0)/4;
+    if(x0>=CL&&x1<=CL+CW&&y0>=CT&&y1<=CT+CH)return;
+    CR=(window.devicePixelRatio||1)*Math.min(1,ps);CL=Math.max(0,x0-mx);CT=Math.max(0,y0-my);CW=Math.min(PW,x1+mx)-CL;CH=Math.min(PH,y1+my)-CT;draw();dirty=1}
+  function pinchEnd(e){if(e.touches.length>1||!pd)return;pd=0;var r=zw.getBoundingClientRect();pad.style.transform="";zset(pz*ps);zw.scrollLeft=o0[0]*ps-(m1[0]-r.left);zw.scrollTop=o0[1]*ps-(m1[1]-r.top);sz.style.cssText="display:none";save()}
   zw.addEventListener("touchend",pinchEnd);zw.addEventListener("touchcancel",pinchEnd);
   $("zo").onclick=function(){zoom(-1)};$("zi").onclick=function(){zoom(1)};
-  function el(n,a,to){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);(to||svg).appendChild(e);return e}
   function yOf(r){return MT+(N-r)*C}function xOf(x){return ML+x*C}
   var HS=[];function setP(x,nh){x=Math.max(0,Math.min(N*W,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();marks()}
   function go(t){var rw=Math.floor((t-1)/W)+1;if(t>P.p+W)ask("Jump ahead to row "+rw+"?",function(){setP(t)});else if(t<P.p-W)ask("Go back to row "+rw+"?",function(){setP(t)});else setP(t)}
   function cellTap(r,xi){if(!on)return;var j=(r%2===1)?(W-xi):(xi+1),t=(r-1)*W+j;if(t===P.p)setP(P.p-1);else go(t)}
   function rowTap(r){if(!on)return;var t=r*W;if(P.p===t)setP((r-1)*W);else go(t)}
-  /* The chart is built once when it opens (build). A tap only redraws the rows
-     whose progress changed, plus the yellow box (marks). Every row has its own
-     group for shading (SH) and for the dashed line (LN); KK remembers what each row shows now. */
-  var SH=[],LN=[],KK=[],hl;
+  // Builds the two small pictures once, when the chart opens. BS has an extra ring of pixels copied from the edge squares.
   function build(){
-    svg.textContent="";
-    var cells=el("g",{});
-    for(var r=1;r<=N;r++){
-      var s=P.grid[N-r];
-      for(var xi=0;xi<W;xi++)el("rect",{x:xOf(xi),y:yOf(r),width:C,height:C,fill:P.colors[+s[xi]],stroke:SC[+s[xi]],"stroke-width":1,"data-r":r,"data-x":xi},cells);
-      var q=(r%2===0)?0:1,t=el("text",{x:q?VW-ML/2:ML/2,y:yOf(r)+C/2});t.textContent=r;
-      el("rect",{x:q?VW-ML:0,y:yOf(r),width:ML,height:C,fill:"transparent","data-row":r});
-    }
-    var shade=el("g",{"pointer-events":"none"});
-    for(var xi=0;xi<W;xi++)[MT/2,VH-MT/2].forEach(function(yy){el("text",{x:xOf(xi)+C/2,y:yy}).textContent=W-xi});
-    for(var i=5;i<W;i+=5){var xx=xOf(W-i);el("line",{x1:xx,y1:MT,x2:xx,y2:VH-MT,stroke:i%10===0?"#000":"#9a9a9a","stroke-width":2,"pointer-events":"none"})}
-    for(var rr=5;rr<N;rr+=5){var yy=yOf(rr);el("line",{x1:ML,y1:yy,x2:VW-ML,y2:yy,stroke:rr%10===0?"#000":"#9a9a9a","stroke-width":2,"pointer-events":"none"})}
-    var path=el("g",{"pointer-events":"none"});
-    for(var r=1;r<=N;r++){SH[r]=el("g",{},shade);LN[r]=el("g",{},path)}
-    hl=el("rect",{width:C-3,height:C-3,fill:"none",stroke:"#ffd400","stroke-width":3,"pointer-events":"none"});
+    var a=g.createImageData(W,N),b=g.createImageData(W+2,N+2),rgb=P.colors.map(function(c){var n=parseInt(c.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255,255]}),sa=LUM.map(function(l){return l>170?[0,0,0,77]:[255,255,255,140]}),i,x,s;
+    for(i=0;i<N*W;i++)a.data.set(rgb[G[i]]||rgb[0],i*4);
+    for(i=0;i<N+2;i++){s=Math.min(N-1,Math.max(0,i-1))*W;for(x=0;x<W+2;x++)b.data.set(sa[G[s+Math.min(W-1,Math.max(0,x-1))]]||sa[0],(i*(W+2)+x)*4)}
+    BM=pic(a);BS=pic(b);
   }
-  // One tap handler for the whole chart, instead of one per square.
-  svg.onclick=function(e){var t=e.target,r=t.getAttribute("data-r");if(r)cellTap(+r,+t.getAttribute("data-x"));else if(r=t.getAttribute("data-row"))rowTap(+r)};
+  function pic(d){var c=document.createElement("canvas");c.width=d.width;c.height=d.height;c.getContext("2d").putImageData(d,0,0);return c}
+  // Taps: work out which square (or row number) is under the finger from where it landed.
+  pad.onclick=function(e){var b=pad.getBoundingClientRect(),x=(e.clientX-b.left)/ZS,y=(e.clientY-b.top)/ZS,i=Math.floor((y-MT)/C),r=N-i;if(i<0||i>=N)return;if(x>=ML&&x<VW-ML)cellTap(r,Math.floor((x-ML)/C));else if(r%2?x>=VW-ML&&x<VW:x>=0&&x<ML)rowTap(r)};
   function marks(){
-    for(var r=1;r<=N;r++){
-      var k=Math.max(0,Math.min(W,P.p-(r-1)*W));if(KK[r]===k)continue;KK[r]=k;
-      SH[r].textContent="";LN[r].textContent="";if(!k)continue;
-      var odd=r%2===1,y=yOf(r)+C/2,xs=odd?xOf(W-1)+C/2:xOf(0)+C/2,xe=odd?xOf(W-k)+C/2:xOf(k-1)+C/2,sg=[[xs,y,xe,y]];
-      el("rect",{x:odd?xOf(W-k):xOf(0),y:yOf(r),width:k*C,height:C,fill:"#000","fill-opacity":.4},SH[r]);
-      if(k===W&&r<N)sg.push([xe,y,xe,y-C]);
-      sg.forEach(function(g){[["#000",5],["#fff",2.5]].forEach(function(c){el("line",{x1:g[0],y1:g[1],x2:g[2],y2:g[3],stroke:c[0],"stroke-width":c[1],"stroke-dasharray":"7 4"},LN[r])})});
-    }
-    if(P.p<N*W){
-      var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,odd=r%2===1,xi=odd?(W-1-j):j;
-      hl.setAttribute("x",xOf(xi)+1.5);hl.setAttribute("y",yOf(r)+1.5);hl.style.display="";
-      $("st").textContent="Row "+r+" "+(odd?"\u2190":"\u2192")+" \u00b7 st "+(j+1)+"/"+W;
-    }else{hl.style.display="none";$("st").textContent="All "+N+" rows done!"}
+    if(P.p<N*W){var r=Math.floor(P.p/W)+1,j=P.p-(r-1)*W,odd=r%2===1;$("st").textContent="Row "+r+" "+(odd?"\u2190":"\u2192")+" \u00b7 st "+(j+1)+"/"+W}
+    else $("st").textContent="All "+N+" rows done!";
+    dirty=1;req();
   }
   $("bk").onclick=function(){cur=null;on=false;show()};
   $("un").onclick=function(){if(HS.length)setP(HS.pop(),1);else setP(P.p-1)};
@@ -425,6 +481,6 @@ function help(){
 }
 applySet();show();
 $("warn").onclick=function(){this.style.display="none"};
-if(S.projects.some(function(p){return p.img}))stash(save);// move pictures saved by older versions out of localStorage
+if(S.projects.some(function(p){return p.img||p.grid}))settle(save);// move pictures and squares saved by older versions out of localStorage
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 </script></body></html>
