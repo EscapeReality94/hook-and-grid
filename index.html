@@ -240,8 +240,10 @@ function track(){
          quarter of a screen pixel, which is how thick the browser drew them before (it shows even very
          thin lines as faint 1-pixel lines). The old squares also overlapped a little: the square drawn
          later (the one to the right, or above) covered the other half of the border too, so that half
-         is shaded twice. */
-      var e=.5+BL/s;strips(1,1,-e,e,0,0);strips(2,0,-e,0,-e,0);strips(0,2,0,e,0,e)
+         is shaded twice. Under about 5 screen pixels a square is too small to show a border: the
+         borders fade out, and under 3 pixels they're left out, or they'd wash out the colours and make
+         stripes where they fall between pixels. The lines every 5 and 10 squares still show. */
+      var e=.5+BL/s,bf=Math.min(1,(C*s-3)/2);if(bf>0){g.globalAlpha=bf;strips(1,1,-e,e,0,0);strips(2,0,-e,0,-e,0);strips(0,2,0,e,0,e);g.globalAlpha=1}
     }
     function strips(vl,hl,a,b,dx,dy){g.save();g.beginPath();
       if(vl)for(i=Math.max(c0,vl-1);i<=Math.min(c1+1,W+1-vl);i++)g.rect(xOf(i)+a,y0-e,b-a,ni*C+2*e);
