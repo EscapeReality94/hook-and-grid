@@ -24,7 +24,7 @@ I made Hook & Grid for my own crochet projects: a calm place to keep track of wh
 
 ## What's inside
 
-- **Charts:** turn a picture into a stitch-by-stitch tapestry chart, up to 120 stitches wide and 150 rows tall, and choose your own yarn colors
+- **Charts:** turn a picture into a stitch-by-stitch tapestry chart, up to 500 stitches wide and 600 rows tall, and choose your own yarn colors
 - **Mark mode:** a little lock so a stray tap never moves your place, plus an Undo that steps back through your last moves
 - **Zoom:** pinch in, or use the − and + buttons, and your top bar stays right where you need it
 - **Notes:** a spot on every chart for hook size, yarn, and anything you want to remember
@@ -38,7 +38,7 @@ I made Hook & Grid for my own crochet projects: a calm place to keep track of wh
 - **Your projects stay on your phone.** Nothing is sent anywhere, and nobody else can see them.
 - **Back them up.** Settings → Backup lets you copy everything, so you can move it to a new phone or keep a safe copy.
 - Importing a PDF pattern needs an internet connection. Everything else works offline.
-- Bigger charts get slow on a phone, which is why charts stop at 120 × 150.
+- Big charts can take a few seconds to build from the picture, so give it a moment.
 
 If something doesn't work the way you'd expect, you're welcome to open an issue here and let me know.
 
