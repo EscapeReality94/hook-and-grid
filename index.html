@@ -38,7 +38,8 @@ textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:16
 .step{display:flex;gap:10px;padding:10px 6px;border-bottom:1px solid var(--bd2);cursor:pointer}.step i{font-style:normal;min-width:2em;text-align:right;opacity:.6}.step.done{opacity:.4;text-decoration:line-through}.step.cur{outline:3px solid #d9a441;outline-offset:-2px;background:rgba(217,164,65,.16)}
 .hd{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:700;font-size:1.2em;margin:16px 6px 4px;padding-bottom:4px;border-bottom:2px solid var(--ac)}.nt{opacity:.7;font-style:italic;padding:6px;font-size:.92em}
 h2{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:600;margin:6px 0}.m{opacity:.75;font-size:14px}
-.bk{position:relative;background:var(--ac);color:var(--on);border-radius:12px;padding:14px 14px 12px;margin:10px 0;box-shadow:0 2px 6px rgba(60,40,20,.2)}.bk::after{content:"";position:absolute;inset:4px;border:1.5px dashed currentColor;opacity:.5;border-radius:9px;pointer-events:none}.bk b{display:block;font-family:Georgia,"Palatino Linotype",serif;font-size:1.15em;margin-bottom:4px}.bk .r{margin:12px 0 0;flex-wrap:nowrap}.bk button{padding:11px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.bk button.g{flex:1;background:var(--on);color:var(--ac);font-weight:700}
+.bk{position:relative;background:var(--ac);color:var(--on);border-radius:12px;padding:14px 14px 12px;margin:10px 0;box-shadow:0 2px 6px rgba(60,40,20,.2)}.bk::after{content:"";position:absolute;inset:4px;border:1.5px dashed currentColor;opacity:.5;border-radius:9px;pointer-events:none}.bk b{display:block;font-family:Georgia,"Palatino Linotype",serif;font-size:1.15em;margin-bottom:4px}.bk .r{margin:12px 0 0;flex-wrap:nowrap}.bk button{padding:11px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.bk button.g{flex:1;background:var(--card);color:var(--fg);border-color:var(--bd);font-weight:700}
+#upd{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);white-space:nowrap;z-index:97;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:999px;padding:5px 6px 5px 14px;font-size:.85em;box-shadow:0 2px 8px rgba(0,0,0,.25)}#upd button{border:1px solid var(--bd);background:var(--inp);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:1em}#upd button.g{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}#upd button.x{padding:5px 10px}
 #warn{display:none;position:fixed;top:0;left:0;right:0;z-index:98;background:#9b2c22;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 </style></head><body>
 <div id="wm"><b>HOOK &amp; GRID</b><small>Personal Crochet Toolbox</small></div>
@@ -81,6 +82,7 @@ function settle(cb){repair(function(){stash(cb)})}
 // Delete pictures and squares that no project uses anymore (after a restore).
 function tidy(){var ids=[];S.projects.forEach(function(p){ids.push(String(p.id),"g"+p.id)});pics("readwrite",function(s){var q=s.getAllKeys();q.onsuccess=function(){q.result.forEach(function(k){if(ids.indexOf(String(k))<0)s.delete(k)})}},function(){})}
 // Checks a backup before anything is replaced and makes a clean copy of it. A chart whose squares are damaged is rebuilt from its picture (rb) or, with no picture, kept as it is (fx). One that can't work at all is left out (bad).
+var DAYMS=864e5;
 function vetBackup(o){
   var A="0123456789abcdefghijklmnopqrstuvwxyz",hx=/^#[0-9a-fA-F]{6}$/,seen={},seenP={},R={o:{projects:[],pats:[],zoom:1},rb:[],fx:0,bad:0,badP:0},s,c,g;
   function int(x,lo,hi){return typeof x==="number"&&x===Math.floor(x)&&x>=lo&&x<=hi?x:null}
@@ -113,6 +115,7 @@ function vetBackup(o){
     if(typeof q.p==="number"&&isFinite(q.p))p.p=Math.max(0,Math.min(nSteps(st),Math.floor(q.p)));
     R.o.pats.push(p);
   });
+  if(o.bk&&typeof o.bk.last==="number"&&isFinite(o.bk.last)&&o.bk.last>0&&o.bk.last<=Date.now()+DAYMS)R.o.bkLast=o.bk.last;
   s=o.set&&typeof o.set==="object"?o.set:{};
   R.o.set={theme:["auto","light","dark"].indexOf(s.theme)>=0?s.theme:"auto",ac:typeof s.ac==="string"&&hx.test(s.ac)?s.ac:"",fs:[14,16,19,22].indexOf(s.fs)>=0?s.fs:16,nt:[10,12,15,18].indexOf(s.nt)>=0?s.nt:12};
   if(typeof s.pal==="string"&&Object.prototype.hasOwnProperty.call(PAL,s.pal))R.o.set.pal=s.pal;
@@ -124,9 +127,11 @@ function vetBackup(o){
 function keep(){try{navigator.storage.persist().catch(function(){})}catch(e){}}
 /* ---------- backup reminder ---------- */
 // S.bk.last is when the last backup was made, S.bk.fp what the app held then, S.bk.snooze when Not now runs out. With no backup yet, the age of the oldest chart or pattern counts instead (an id is the time it was made).
+// The undo list is kept with the chart or pattern (last 30 places), so it is still there after leaving it or closing the app.
+function hist(P){P.hs=(Array.isArray(P.hs)?P.hs:[]).filter(function(x){return typeof x==="number"&&isFinite(x)}).slice(-30);return P.hs}
 function bkDate(t){return new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
 // A short fingerprint of what the person has made (places, names, sizes, colors, notes, pattern lines, not the squares or pictures). The reminder only shows if it differs from the one saved with the last backup.
-function bkFp(){var s=S.projects.map(function(p){return[p.id,p.p,p.name,p.w,p.h,(p.colors||[]).join(),p.notes||"",JSON.stringify(p.cfg||0)].join("~")}).concat(S.pats.map(function(p){return[p.id,p.p,p.name,p.steps.join("\n")].join("~")})).join("\u0001"),h=5381,i;for(i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return h+":"+s.length}
+function bkFp(X){X=X||S;var s=X.projects.map(function(p){return[p.id,p.p,p.name,p.w,p.h,(p.colors||[]).join(),p.notes||"",JSON.stringify(p.cfg||0)].join("~")}).concat(X.pats.map(function(p){return[p.id,p.p,p.name,p.steps.join("\n")].join("~")})).join("\u0001"),h=5381,i;for(i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return h+":"+s.length}
 function bkMark(){S.bk.last=Date.now();S.bk.fp=bkFp();S.bk.snooze=0;save();var e=$("bkl");if(e)e.textContent=bkDate(S.bk.last)}
 function bkBar(){
   var b=S.bk,n=Date.now(),ids=S.projects.concat(S.pats).map(function(p){return+p.id}).filter(isFinite);
@@ -135,6 +140,9 @@ function bkBar(){
   if(n-(b.last||(ids.length?Math.min.apply(null,ids):0))<7*864e5)return"";
   return'<div class="bk" id="bkb"><b>Back up your work</b><div>'+(b.last?"Last backup: "+bkDate(b.last)+". ":"You haven\u2019t made a backup yet. ")+'Your charts and patterns only live on this phone.</div><div class="r"><button class="g" id="bkg">Back up now</button><button id="bkn">Not now</button></div></div>';
 }
+// "New version is ready": shown once a newer copy of the app has been downloaded in the background. Reload opens it; nothing is lost because everything is saved as you go.
+function upBar(){if($("upd"))return;var e=document.createElement("div");e.id="upd";e.setAttribute("role","status");e.innerHTML='<span>New version ready</span><button class="g" id="upg">Reload</button><button class="x" id="upx" aria-label="Hide">\u2715</button>';e.style.bottom=($("nav").offsetHeight+8)+"px";document.body.appendChild(e);
+  $("upg").onclick=function(){var t=$("tx");if(pend||(t&&t.value.trim()))ask("Something you're working on isn't saved yet. Reload anyway?",function(){location.reload()});else location.reload()};$("upx").onclick=function(){e.remove()}}
 function bkWire(){
   if(!$("bkb"))return;
   $("bkg").onclick=function(){tab="set";cur=null;curp=null;show();var e=$("bkh");if(e)e.scrollIntoView()};
@@ -214,7 +222,7 @@ function editP(p){getPic(p,function(img){
     if(!img){save();show();return}
     var o=rd();if(!(o.W>=2&&o.H>=2)){$("msg").textContent="Enter the width and height.";return}if(o.W>500||o.H>600){$("msg").textContent="Too big. The most is 500 stitches wide and 600 rows tall.";return}
     $("msg").textContent="Building...";
-    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(img,o,function(G,c){if(!G){var m=$("msg");if(m)m.textContent="Couldn't read the picture.";return}if(o.W!==p.w||o.H!==p.h)p.p=0;p.w=o.W;p.h=o.H;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};putGrid(p,G,function(){save();cur=p;show()})});
+    var c0=p.cfg||{k:2,tr:[0,0,0,0]};if(c0.v===2&&o.W===p.w&&o.H===p.h&&o.k===c0.k&&String(o.tr)===String(c0.tr)){save();cur=p;show();return}convert(img,o,function(G,c){if(!G){var m=$("msg");if(m)m.textContent="Couldn't read the picture.";return}if(o.W!==p.w||o.H!==p.h){p.p=0;delete p.hs}p.w=o.W;p.h=o.H;p.colors=c;p.cfg={k:o.k,tr:o.tr,v:2};putGrid(p,G,function(){save();cur=p;show()})});
   };
 })}
 /* ---------- settings ---------- */
@@ -227,13 +235,13 @@ function settings(){
   var canSend=false;try{canSend=!!(navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.txt",{type:"text/plain"})]}))}catch(e){}
   v.insertAdjacentHTML("beforeend",'<h2 id="bkh">Backup</h2><div class="card"><div style="margin-bottom:8px"><b>Last backup:</b> <span id="bkl"></span></div><div class="m">Save a backup file to keep your projects safe, or send it to yourself to move them to another phone. To restore, open the file here.</div><div class="r"><button class="b p" id="bf1">Save backup file</button>'+(canSend?'<button class="b" id="bf2">Send backup file</button>':'')+'<button class="b" id="bf3">Restore from file</button><input type="file" id="bff" accept=".json,.txt,application/json,text/plain" style="display:none"></div><div class="m" id="bfm"></div><div class="m" style="margin-top:14px">Or copy it as text, to paste into another copy of the app:</div><div class="r"><button class="b" id="bk1">Show backup</button><button class="b" id="bk2">Copy</button></div><textarea id="bkt" style="min-height:90px" placeholder="Your backup text shows here. To restore, paste a backup here and tap Restore."></textarea><div class="r"><button class="b p" id="bk3">Restore</button></div><div class="m" id="bkm"></div></div>');
   // The whole backup as text. Each picture and the squares go back inside their project (img, grid), so it restores in any version of the app.
-  function backup(cb){var o=JSON.parse(JSON.stringify(S)),a=o.projects.slice(),miss=0,gm=0;
+  function backup(cb){var o=JSON.parse(JSON.stringify(S));o.bk={last:Date.now()},a=o.projects.slice(),miss=0,gm=0;
     (function nx(){var p=a.shift();if(p)return getPic(p,function(d){if(p.pic){delete p.pic;if(d)p.img=d;else miss++}getGrid(p,function(G){if(p.gr){delete p.gr;if(G)p.grid=pack(G,p.w,p.h);else gm++}nx()})});
       cb(JSON.stringify(o),(miss?" "+miss+" chart picture"+(miss>1?"s":"")+" couldn't be added.":"")+(gm?" "+gm+" chart"+(gm>1?"s":"")+" couldn't be added.":""))})()}
   function kb(t){return Math.max(1,Math.round(t.length/1024))+" KB"}
   function msg(id,t){var m=$(id);if(m)m.textContent=t}
   function fname(x){var d=new Date();return"hook-and-grid-backup-"+d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)+x}
-  function restore(txt,id){var o=null;try{o=JSON.parse(String(txt).trim())}catch(e){}if(!o||typeof o!=="object"||Array.isArray(o)||!Array.isArray(o.projects)){msg(id,"That doesn't look like a backup.");return}
+  function restore(txt,id,ft){var o=null;try{o=JSON.parse(String(txt).trim())}catch(e){}if(!o||typeof o!=="object"||Array.isArray(o)||!Array.isArray(o.projects)){msg(id,"That doesn't look like a backup.");return}
     msg(id,"Checking the backup...");var r=vetBackup(o),chk=r.rb.slice();
     function done(){msg(id,"");var b=r.o,n=b.projects.length,np=b.pats.length,t;
       if(!n&&!np&&(o.projects.length||(Array.isArray(o.pats)&&o.pats.length))){msg(id,"Nothing in that backup could be used, so nothing was changed.");return}
@@ -243,7 +251,7 @@ function settings(){
       if(r.fx)t+=" "+pl(r.fx,"chart","")+" had damaged squares and may look wrong.";
       if(r.bad||r.badP)t+=" "+((r.bad?pl(r.bad,"chart",""):"")+(r.bad&&r.badP?" and ":"")+(r.badP?pl(r.badP,"pattern",""):""))+" in the backup couldn't be used and will be left out. Cancel to keep what you have now.";
       t+=" Replace everything in this app with it?";
-      ask(t,function(){S=b;S.bk={};keep();GR={};settle(function(){if(save())tidy();applySet();tab="proj";cur=null;show()})})}
+      ask(t,function(){var T=b.bkLast||(typeof ft==="number"&&ft>0&&ft<=Date.now()?ft:Date.now());delete b.bkLast;S=b;S.bk={};keep();GR={};settle(function(){S.bk={last:T,fp:bkFp()};if(save())tidy();applySet();tab="proj";cur=null;show()})})}
     (function nx(){var p=chk.shift();if(!p)return done();var im=new Image();im.onload=function(){nx()};im.onerror=function(){r.o.projects=r.o.projects.filter(function(q){return q!==p});r.rb=r.rb.filter(function(q){return q!==p});r.bad++;nx()};im.src=p.img})()}
   $("bkl").textContent=S.bk.last?bkDate(S.bk.last):"never";
   $("bf1").onclick=function(){msg("bfm","Getting your backup ready...");backup(function(t,w){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/json"}));a.download=fname(".json");document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},10000);bkMark();msg("bfm","Backup file saved ("+kb(t)+"). Look for it in your Downloads."+w)})};
@@ -252,7 +260,7 @@ function settings(){
   if(canSend)$("bf2").onclick=function(){function go(f,w){sendF=null;navigator.share({files:[f],title:"Hook & Grid backup"}).then(function(){bkMark();msg("bfm","Backup sent."+w)},function(e){if(e&&e.name==="NotAllowedError"){sendF=f;msg("bfm","Backup ready. Tap Send backup file again.")}else msg("bfm","")})}
     if(sendF)return go(sendF,"");msg("bfm","Getting your backup ready...");backup(function(t,w){go(new File([t],fname(".txt"),{type:"text/plain"}),w)})};
   $("bf3").onclick=function(){$("bff").value="";$("bff").click()};
-  $("bff").onchange=function(){var f=this.files[0];if(!f)return;msg("bfm","Reading the backup...");var r=new FileReader();r.onload=function(){msg("bfm","");restore(r.result,"bfm")};r.onerror=function(){msg("bfm","Couldn't read that file.")};r.readAsText(f)};
+  $("bff").onchange=function(){var f=this.files[0];if(!f)return;msg("bfm","Reading the backup...");var r=new FileReader();r.onload=function(){msg("bfm","");restore(r.result,"bfm",f.lastModified)};r.onerror=function(){msg("bfm","Couldn't read that file.")};r.readAsText(f)};
   $("bk1").onclick=function(){msg("bkm","Getting your backup ready...");backup(function(t,w){var x=$("bkt");if(!x)return;x.value=t;msg("bkm","Backup ready ("+kb(t)+"). Tap Copy."+w)})};
   $("bk2").onclick=function(){var t=$("bkt");if(!t.value){$("bkm").textContent="Tap Show backup first.";return}t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand("copy")}catch(e){}if(ok)bkMark();$("bkm").textContent=ok?"Copied.":"Text selected. Long-press it and tap Copy."};
   $("bk3").onclick=function(){restore($("bkt").value,"bkm")};
@@ -372,7 +380,7 @@ function track(){
   zw.addEventListener("touchend",pinchEnd);zw.addEventListener("touchcancel",pinchEnd);
   $("zo").onclick=function(){zoom(-1)};$("zi").onclick=function(){zoom(1)};
   function yOf(r){return MT+(N-r)*C}function xOf(x){return ML+x*C}
-  var HS=[];function setP(x,nh){x=Math.max(0,Math.min(N*W,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();marks()}
+  var HS=hist(P);function setP(x,nh){x=Math.max(0,Math.min(N*W,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();marks()}
   function go(t){var rw=Math.floor((t-1)/W)+1;if(t>P.p+W)ask("Jump ahead to row "+rw+"?",function(){setP(t)});else if(t<P.p-W)ask("Go back to row "+rw+"?",function(){setP(t)});else setP(t)}
   function cellTap(r,xi){if(!on)return;var j=(r%2===1)?(W-xi):(xi+1),t=(r-1)*W+j;if(t===P.p)setP(P.p-1);else go(t)}
   function rowTap(r){if(!on)return;var t=r*W;if(P.p===t)setP((r-1)*W);else go(t)}
@@ -418,24 +426,34 @@ function pdfText(f,cb){
 function kind(s){return s[0]==="#"?"h":s[0]===">"?"n":"s"}
 function ptxt(s){return kind(s)==="s"?s:s.slice(1).trim()}
 function nSteps(a){return a.filter(function(s){return kind(s)==="s"}).length}
+// Sorts lines into steps, notes and titles. A row or round is found by its label (Round 1, Rnd 2:, R3, Row 4, 5. ...) and starts a step. Short headings become titles, other talk becomes notes, and a line that carries on from the one before is joined to it. Lines you already marked with # or > are left alone.
+var LA=/^(rounds?|rnds?|rds?|rows?|r)\s*\.?\s*\d+/i,LB=/^(step\s*)?\d+\s*[.):\u2013-]\s+\S/i,
+LO=/^((rounds?|rnds?|rds?|rows?|r|step)\s*\.?\s*\d+(\s*(-|\u2013|&|,|to|and)\s*\d+)*|\d+)\s*[:.)\u2013-]?\s*$/i,
+STW=/\b(ch|chain|sl\s?st|slst|sc|dc|hdc|tr|dtr|inc|dec|invdec|sc2tog|dc2tog|hdc2tog|mr|mc|magic ring|fasten|rep|repeat|join|work|turn|skip|sk|stitch|stitches|yo|fpdc|bpdc|blo|flo|exsc|exdc|cut|weave|stuff|attach|sew|change|start|begin|finish)\b/i,
+HW=/^(materials?|supplies|tools|you will need|what you(\u2019ll| will|'ll)? need|abbreviations?|stitches used|stitch guide|special stitches|notes?|gauge|size|finished size|instructions|directions|pattern|assembly|finishing|skill level|legend|key|yarn|hooks?)\s*:?$/i,
+LG=/^(stitches used|abbreviations?|special stitches|materials?|supplies|you will need|notes?|gauge|finished size|skill level|tools)\b/i;
+function headish(l){return l.length<=40&&l.split(/\s+/).length<=4&&!/\d/.test(l)&&!/,/.test(l)&&!/[.;:!?]$/.test(l)&&/^[A-Z]/.test(l)&&!STW.test(l)}
 function auto(L){
-  var lab=/^(round|rnd|row|r)\s*\d+/i,caps=function(l){return l.length<45&&/[A-Z]/.test(l)&&l===l.toUpperCase()};
-  var plain=L.filter(function(l){return kind(l)==="s"}),nl=plain.filter(function(l){return lab.test(l)}).length,out=[],seen=false;
+  var out=[],seen,nl=0,pv,t;
+  L=L.map(function(l){return kind(l)==="s"?l.replace(/^[\s`'"\u2022\u00b7\u25aa\u25cf\u25cb\u25e6\u25a0\u25a1~|]+/,"").replace(/[\s`~|]+$/,""):l}).filter(function(l){return l&&!/^(page\s*)?\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(l)});
+  L.forEach(function(l){if(kind(l)==="s"&&(LA.test(l)||LB.test(l)))nl++});
+  seen=nl===0;
   L.forEach(function(l){
     if(kind(l)!=="s"){out.push(l);return}
-    if(caps(l)){out.push("#"+l.replace(/:$/,""));return}
-    if(nl>=3){
-      if(lab.test(l)){out.push(l);seen=true;return}
-      if(!seen){out.push(">"+l);return}
-      var pv=out.length?out[out.length-1]:"";
-      if(kind(pv)==="s"&&(/^[a-z]/.test(l)||/,$/.test(pv))){out[out.length-1]=pv+" "+l;return}
-    }
-    out.push(l);
+    pv=out.length?out[out.length-1]:"";
+    if(LA.test(l)||LB.test(l)){out.push(l);seen=true;return}
+    if(l.length<=45&&/[A-Z]/.test(l)&&l===l.toUpperCase()){out.push("#"+l.replace(/:$/,""));return}
+    if(HW.test(l)||(/:$/.test(l)&&l.length<=40)){out.push("#"+l.replace(/:$/,""));return}
+    if(LG.test(l)){out.push(">"+l);return}
+    if(kind(pv)==="s"&&pv&&(LO.test(pv)||(seen&&(/^[a-z]/.test(l)||/[,(]$/.test(pv))))){out[out.length-1]=pv+" "+l;return}
+    if(kind(pv)==="n"&&/(\b(in|of|with|and|for|to|on|or|the|a)|,)$/i.test(pv)){out[out.length-1]=pv+" "+l;return}
+    if(seen?STW.test(l):(STW.test(l)&&/\d/.test(l)&&!/=/.test(l))){out.push(l);return}
+    out.push((seen||!out.length)&&headish(l)?"#"+l:">"+l);
   });
   return out;
 }
 function patForm(txt){return'<div class="r"><input type="file" id="pf" accept="application/pdf"></div><div class="m" id="pm">Add a PDF pattern, or type or paste below. One row or round per line. Start a line with # for a title or > for a note. Those are not counted as steps.</div><textarea id="tx" placeholder="#Body&#10;Rnd 1: 6 sc in magic ring (6)&#10;Rnd 2: inc in each st (12)&#10;>Fasten off here if making a small one">'+esc(txt||"")+'</textarea>'}
-function wirePdf(){$("pf").onchange=function(){var f=this.files[0];if(!f)return;$("pm").textContent="Reading PDF...";pdfText(f,function(t){if(t===null||!t.trim()){$("pm").textContent="Couldn't read text from that PDF. It may be a scanned picture. You can copy the text and paste it below instead."}else{var x=$("tx");x.value=(x.value?x.value+"\n":"")+t;$("pm").textContent="\u2713 PDF added. Check the lines, then tap Create. You can sort titles, notes and steps afterwards."}})}}
+function wirePdf(){$("pf").onchange=function(){var f=this.files[0];if(!f)return;var n=$("nm");if(n&&!n.value)n.value=f.name.replace(/\.pdf$/i,"");$("pm").textContent="Reading PDF...";pdfText(f,function(t){if(t===null||!t.trim()){$("pm").textContent="Couldn't read text from that PDF. It may be a scanned picture. You can copy the text and paste it below instead."}else{var x=$("tx");x.value=(x.value?x.value+"\n":"")+t;$("pm").textContent="\u2713 PDF added. Tap Create and the app sorts it into steps, notes and titles for you to check."}})}}
 function lines(t){return t.split("\n").map(function(s){return s.trim()}).filter(Boolean)}
 function patList(){
   var h=bkBar()+"<h2>Patterns</h2>";
@@ -447,7 +465,7 @@ function patList(){
   v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){editPat(by(b.dataset.e))}});
   v.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){var o=by(b.dataset.c);S.pats.push({id:Date.now(),name:o.name+" (copy)",steps:o.steps.slice(),p:0});save();show()}});
   v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this pattern and its progress?",function(){S.pats=S.pats.filter(function(p){return p.id!=id});save();show()})}});
-  $("mk").onclick=function(){var L=lines($("tx").value);if(!L.length){$("msg").textContent="Add some pattern text first.";return}var p={id:Date.now(),name:$("nm").value||"My pattern",steps:auto(L),p:0};S.pats.push(p);save();curp=p;show()};
+  $("mk").onclick=function(){var L=lines($("tx").value);if(!L.length){$("msg").textContent="Add some pattern text first.";return}var p={id:Date.now(),name:$("nm").value||"My pattern",steps:auto(L),p:0};S.pats.push(p);save();sortView(p,p.name,p.steps.slice(),function(L2){p.steps=L2;p.p=0;save();curp=p;show()},true)};
 }
 function editPat(p,nm,tx){
   v.innerHTML='<h2>Edit pattern</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(nm===undefined?p.name:nm)+'"></div>'+patForm(tx===undefined?p.steps.join("\n"):tx)+'<div class="r"><button class="b" id="so">Sort lines (steps / notes / titles)</button></div><div class="m">Your progress stays on the same step number.</div><div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div></div>';
@@ -455,22 +473,23 @@ function editPat(p,nm,tx){
   $("so").onclick=function(){sortView(p,$("nm").value,lines($("tx").value))};
   $("sv").onclick=function(){var L=lines($("tx").value);if(!L.length)return;p.name=$("nm").value||p.name;p.steps=L;p.p=Math.min(p.p,nSteps(L));save();curp=p;show()};
 }
-function sortView(p,nm,L){
+function sortView(p,nm,L,fin,isNew){
   var lbl={s:"Step",n:"Note",h:"Title"},nxt={s:"n",n:"h",h:"s"};
+  function cnt(){var c={s:0,n:0,h:0};L.forEach(function(s){c[kind(s)]++});return c.s+" step"+(c.s===1?"":"s")+", "+c.n+" note"+(c.n===1?"":"s")+", "+c.h+" title"+(c.h===1?"":"s")}
   function draw(){
-    var h='<h2>Sort lines</h2><div class="m">Tap the label on a line to change it: <b>Step</b> (you mark it off), <b>Note</b> (just info), or <b>Title</b> (a heading).</div><div class="r"><button class="b" id="au">Auto-sort</button><button class="b p" id="dn">Done</button></div>';
+    var h='<h2>'+(isNew?"Check your pattern":"Sort lines")+'</h2><div class="m">'+(isNew?"We sorted it for you. ":"")+'Tap the label on a line to change it: <b>Step</b> (you mark it off), <b>Note</b> (just info), or <b>Title</b> (a heading).</div><div class="m"><b>'+cnt()+'</b></div><div class="r"><button class="b" id="au">Auto-sort</button><button class="b p" id="dn">Done</button></div>';
     L.forEach(function(s,i){var k=kind(s);h+='<div class="step" style="cursor:default"><button class="b" data-i="'+i+'" style="min-width:4.2em;padding:6px">'+lbl[k]+'</button><span>'+esc(ptxt(s))+'</span></div>'});
     v.innerHTML=h;
     v.querySelectorAll("[data-i]").forEach(function(b){b.onclick=function(){var i=+b.dataset.i,s=L[i],k=kind(s),t=ptxt(s),y=window.scrollY;L[i]=nxt[k]==="s"?t:(nxt[k]==="n"?">":"#")+t;draw();window.scrollTo(0,y)}});
-    $("au").onclick=function(){L=auto(L.map(ptxt));draw()};
-    $("dn").onclick=function(){editPat(p,nm,L.join("\n"))};
+    $("au").onclick=function(){L=auto(L.map(ptxt));draw();window.scrollTo(0,0)};
+    $("dn").onclick=function(){if(fin)fin(L);else editPat(p,nm,L.join("\n"))};
   }
   draw();
 }
 function patTrack(){
   var P=curp,T=nSteps(P.steps);
   v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="nx">\u2713 Next</button><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button></div><div id="L"></div><div class="r"><button class="b" id="ed">Edit pattern</button><button class="b" id="rs">Reset progress</button></div>';
-  var HS=[];function setP(x,nh){x=Math.max(0,Math.min(T,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();draw();var c=document.querySelector(".cur");if(c)c.scrollIntoView({block:"center"})}
+  var HS=hist(P);function setP(x,nh){x=Math.max(0,Math.min(T,x));if(x!==P.p&&!nh){HS.push(P.p);if(HS.length>30)HS.shift()}P.p=x;save();draw();var c=document.querySelector(".cur");if(c)c.scrollIntoView({block:"center"})}
   function go(t){if(t>P.p+2)ask("Jump ahead to step "+t+"?",function(){setP(t)});else if(t<P.p-1)ask("Go back to step "+t+"?",function(){setP(t)});else setP(t)}
   function draw(){
     var L=$("L"),sn=0;L.innerHTML="";
@@ -561,7 +580,7 @@ function help(){
 ]],
 ["Using this app",[
 ["Charts","Mark: OFF locks the chart so a stray tap can\u2019t move you. Tap Mark to turn it on, then tap a square to mark progress up to it, or tap a row number to finish that row. Undo steps back through your last moves, so if you jumped ahead it takes you back to where you were. Pinch to zoom, or use \u2212 and + to zoom in on your last marked stitch. The Notes button saves hook size, yarn, or anything else for that chart."],
-["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
+["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line, then tap Create. The app sorts the lines into steps, notes and titles for you to check; tap a label to fix a line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
 ]]
 ];
   v.innerHTML="<h2>Guide & tips</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
@@ -569,5 +588,7 @@ function help(){
 applySet();show();
 $("warn").onclick=function(){this.style.display="none"};
 if(S.projects.some(function(p){return p.img||p.grid}))settle(save);// move pictures and squares saved by older versions out of localStorage
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+if("serviceWorker"in navigator){var had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",function(){if(had)upBar();had=true});
+  navigator.serviceWorker.register("sw.js").then(function(r){document.addEventListener("visibilitychange",function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
 </script></body></html>
