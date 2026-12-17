@@ -24,7 +24,7 @@ button,input,select{font-size:1em}
 .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 input,select,textarea{border:1px solid var(--bd);background:var(--inp);color:var(--fg);border-radius:8px}
 input,select{padding:7px;width:90px}
-input[type=text]{width:100%;box-sizing:border-box}
+input[type=text]{width:100%;box-sizing:border-box}input[type=file]{width:100%;max-width:100%;min-width:0;box-sizing:border-box}input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac)}
 .big{font-family:Georgia,"Palatino Linotype",serif;font-size:44px;font-weight:700;text-align:center;margin:6px 0}
 .cb{flex:1;padding:18px 0;font-size:26px}
 #top{position:sticky;top:env(safe-area-inset-top,0px);background:linear-gradient(rgba(255,255,255,.07),rgba(0,0,0,.14)),var(--leather);color:var(--lt);border-bottom:2px solid rgba(0,0,0,.25);padding:8px 8px 12px;display:flex;gap:6px;align-items:center;z-index:5;font-size:13px;margin:-12px -12px 6px;flex-wrap:wrap}
@@ -37,8 +37,9 @@ details{background:var(--card);border:1px solid var(--bd);border-radius:10px;pad
 textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:160px}
 .step{display:flex;gap:10px;padding:10px 6px;border-bottom:1px solid var(--bd2);cursor:pointer}.step i{font-style:normal;min-width:2em;text-align:right;opacity:.6}.step.done{opacity:.4;text-decoration:line-through}.step.cur{outline:3px solid #d9a441;outline-offset:-2px;background:rgba(217,164,65,.16)}
 .hd{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:700;font-size:1.2em;margin:16px 6px 4px;padding-bottom:4px;border-bottom:2px solid var(--ac)}.nt{opacity:.7;font-style:italic;padding:6px;font-size:.92em}
-h2{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:600;margin:6px 0}.m{opacity:.75;font-size:14px}
+h2{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:600;margin:6px 0}.card b,.step span,h2,.m{overflow-wrap:anywhere}.m{opacity:.75;font-size:14px}
 .bk{position:relative;background:var(--ac);color:var(--on);border-radius:12px;padding:14px 14px 12px;margin:10px 0;box-shadow:0 2px 6px rgba(60,40,20,.2)}.bk::after{content:"";position:absolute;inset:4px;border:1.5px dashed currentColor;opacity:.5;border-radius:9px;pointer-events:none}.bk b{display:block;font-family:Georgia,"Palatino Linotype",serif;font-size:1.15em;margin-bottom:4px}.bk .r{margin:12px 0 0;flex-wrap:nowrap}.bk button{padding:11px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.bk button.g{flex:1;background:var(--card);color:var(--fg);border-color:var(--bd);font-weight:700}
+.step textarea.le{flex:1;width:auto;min-width:0;min-height:0;padding:4px 6px;border:1px solid transparent;background:transparent;resize:none;overflow:hidden;line-height:1.35}.step textarea.le:focus{border-color:var(--bd);background:var(--inp);outline:none}
 #upd{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);white-space:nowrap;z-index:97;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:999px;padding:5px 6px 5px 14px;font-size:.85em;box-shadow:0 2px 8px rgba(0,0,0,.25)}#upd button{border:1px solid var(--bd);background:var(--inp);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:1em}#upd button.g{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}#upd button.x{padding:5px 10px}
 #warn{display:none;position:fixed;top:0;left:0;right:0;z-index:98;background:#9b2c22;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 </style></head><body>
@@ -129,6 +130,18 @@ function keep(){try{navigator.storage.persist().catch(function(){})}catch(e){}}
 // S.bk.last is when the last backup was made, S.bk.fp what the app held then, S.bk.snooze when Not now runs out. With no backup yet, the age of the oldest chart or pattern counts instead (an id is the time it was made).
 // The undo list is kept with the chart or pattern (last 30 places), so it is still there after leaving it or closing the app.
 function hist(P){P.hs=(Array.isArray(P.hs)?P.hs:[]).filter(function(x){return typeof x==="number"&&isFinite(x)}).slice(-30);return P.hs}
+// Storage: how much room the app uses, and a way to give some back by removing the saved chart pictures (charts, progress and colors stay).
+function mb(n){return n<=0?"0 KB":n<1048576?Math.max(1,Math.round(n/1024))+" KB":n<1073741824?(n/1048576).toFixed(n<10485760?1:0)+" MB":(n/1073741824).toFixed(n<10737418240?1:0)+" GB"}
+function stor(){
+  var a=S.projects.slice(),pic=0,np=0,grid=S.projects.reduce(function(t,p){return t+p.w*p.h},0),est=navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().catch(function(){return null}):Promise.resolve(null),per=navigator.storage&&navigator.storage.persisted?navigator.storage.persisted().catch(function(){return null}):Promise.resolve(null);
+  (function nx(){var p=a.shift();if(!p)return fin();getPic(p,function(d){if(d){pic+=d.length;np++}nx()})})();
+  function fin(){Promise.all([est,per]).then(function(r){var e=r[0],pr=r[1],m=$("stm");if(!m)return;
+    $("stm").textContent=e&&e.quota?"Using "+mb(e.usage)+" of "+mb(e.quota)+".":"Storage size isn't available.";
+    $("stb").style.width=e&&e.quota?Math.max(1,Math.min(100,100*e.usage/e.quota))+"%":"0";
+    $("std").textContent="Pictures "+mb(pic)+" \u00b7 Squares "+mb(grid);
+    $("stp").textContent=pr===true?"Protected from low-space cleanup.":pr===false?"Not protected from low-space cleanup yet.":"";
+    $("stk").style.display=pr===false?"":"none";$("stf").disabled=!np;$("stf").dataset.b=pic;$("stf").dataset.n=np})}
+}
 function bkDate(t){return new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}
 // A short fingerprint of what the person has made (places, names, sizes, colors, notes, pattern lines, not the squares or pictures). The reminder only shows if it differs from the one saved with the last backup.
 function bkFp(X){X=X||S;var s=X.projects.map(function(p){return[p.id,p.p,p.name,p.w,p.h,(p.colors||[]).join(),p.notes||"",JSON.stringify(p.cfg||0)].join("~")}).concat(X.pats.map(function(p){return[p.id,p.p,p.name,p.steps.join("\n")].join("~")})).join("\u0001"),h=5381,i;for(i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return h+":"+s.length}
@@ -264,6 +277,11 @@ function settings(){
   $("bk1").onclick=function(){msg("bkm","Getting your backup ready...");backup(function(t,w){var x=$("bkt");if(!x)return;x.value=t;msg("bkm","Backup ready ("+kb(t)+"). Tap Copy."+w)})};
   $("bk2").onclick=function(){var t=$("bkt");if(!t.value){$("bkm").textContent="Tap Show backup first.";return}t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand("copy")}catch(e){}if(ok)bkMark();$("bkm").textContent=ok?"Copied.":"Text selected. Long-press it and tap Copy."};
   $("bk3").onclick=function(){restore($("bkt").value,"bkm")};
+  v.insertAdjacentHTML("beforeend",'<h2>Storage</h2><div class="card"><div id="stm">Checking...</div><div style="height:10px;background:var(--inp);border:1px solid var(--bd);border-radius:6px;overflow:hidden;margin:8px 0"><div id="stb" style="height:100%;width:0;background:var(--ac)"></div></div><div class="m" id="std"></div><div class="m" id="stp" style="margin-top:6px"></div><div class="r"><button class="b" id="stf">Free up space</button><button class="b" id="stk" style="display:none">Keep my data safe</button></div><div class="m"><b>Free up space</b> removes saved chart pictures. Charts, progress and colors stay.</div><div class="m" style="margin-top:4px"><b>Keep my data safe</b> asks your phone not to clear this app’s data.</div><div class="m" id="stx"></div></div>');
+  stor();
+  $("stk").onclick=function(){try{navigator.storage.persist().then(function(ok){msg("stx",ok?"Done. Your data is protected.":"Your phone said not this time. Installing the app on your Home Screen usually helps.");stor()})}catch(e){}};
+  $("stf").onclick=function(){var n=+this.dataset.n,b=+this.dataset.b;if(!n)return;ask("Remove saved pictures from "+n+" chart"+(n===1?"":"s")+"? Frees about "+mb(b)+". Charts, progress and colors stay, but a chart can no longer be resized or rebuilt from its picture. Tip: save a backup file first.",function(){
+    pics("readwrite",function(st){S.projects.forEach(function(p){st.delete(String(p.id))})},function(){S.projects.forEach(function(p){delete p.pic;delete p.img});var ok=save();msg("stx",ok?"Removed "+n+" picture"+(n===1?"":"s")+", freed about "+mb(b)+".":"The pictures were removed, but the phone couldn't save the change. Tap Free up space again.");stor()})})};
   $("s0").onchange=ch;$("s1").onchange=ch;$("s3").onchange=ch;$("s4").onchange=ch;
   $("s2").oninput=function(){s.ac=this.value;save();applySet()};
   $("s2r").onclick=function(){s.ac="";save();applySet();settings()};
@@ -427,15 +445,15 @@ function kind(s){return s[0]==="#"?"h":s[0]===">"?"n":"s"}
 function ptxt(s){return kind(s)==="s"?s:s.slice(1).trim()}
 function nSteps(a){return a.filter(function(s){return kind(s)==="s"}).length}
 // Sorts lines into steps, notes and titles. A row or round is found by its label (Round 1, Rnd 2:, R3, Row 4, 5. ...) and starts a step. Short headings become titles, other talk becomes notes, and a line that carries on from the one before is joined to it. Lines you already marked with # or > are left alone.
-var LA=/^(rounds?|rnds?|rds?|rows?|r)\s*\.?\s*\d+/i,LB=/^(step\s*)?\d+\s*[.):\u2013-]\s+\S/i,
+var LA=/^(rounds?|rnds?|rds?|rows?|r)\s*\.?\s*\d+/i,LB=/^(step\s*)?\d+(\s*[-\u2013]\s*\d+)?\s*[.):\u2013-]\s*[^\d\s]/i,
 LO=/^((rounds?|rnds?|rds?|rows?|r|step)\s*\.?\s*\d+(\s*(-|\u2013|&|,|to|and)\s*\d+)*|\d+)\s*[:.)\u2013-]?\s*$/i,
-STW=/\b(ch|chain|sl\s?st|slst|sc|dc|hdc|tr|dtr|inc|dec|invdec|sc2tog|dc2tog|hdc2tog|mr|mc|magic ring|fasten|rep|repeat|join|work|turn|skip|sk|stitch|stitches|yo|fpdc|bpdc|blo|flo|exsc|exdc|cut|weave|stuff|attach|sew|change|start|begin|finish)\b/i,
+STW=/\b(ch|sl\s?st|slst|sc|dc|hdc|tr|dtr|inc|dec|sk|yo)\d*\b|\b(chain|invdec|sc2tog|dc2tog|hdc2tog|mr|mc|magic ring|fasten|rep|repeat|join|work|turn|skip|stitch|stitches|fpdc|bpdc|blo|flo|exsc|exdc|cut|weave|stuff|attach|sew|change|start|begin|finish)\b/i,
 HW=/^(materials?|supplies|tools|you will need|what you(\u2019ll| will|'ll)? need|abbreviations?|stitches used|stitch guide|special stitches|notes?|gauge|size|finished size|instructions|directions|pattern|assembly|finishing|skill level|legend|key|yarn|hooks?)\s*:?$/i,
 LG=/^(stitches used|abbreviations?|special stitches|materials?|supplies|you will need|notes?|gauge|finished size|skill level|tools)\b/i;
 function headish(l){return l.length<=40&&l.split(/\s+/).length<=4&&!/\d/.test(l)&&!/,/.test(l)&&!/[.;:!?]$/.test(l)&&/^[A-Z]/.test(l)&&!STW.test(l)}
 function auto(L){
   var out=[],seen,nl=0,pv,t;
-  L=L.map(function(l){return kind(l)==="s"?l.replace(/^[\s`'"\u2022\u00b7\u25aa\u25cf\u25cb\u25e6\u25a0\u25a1~|]+/,"").replace(/[\s`~|]+$/,""):l}).filter(function(l){return l&&!/^(page\s*)?\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(l)});
+  L=L.map(function(l){return kind(l)==="s"?l.replace(/[\u200b-\u200f\u2028\u2029\ufeff]/g,"").replace(/\u00a0/g," ").replace(/^[\s`'"\u2022\u00b7\u25aa\u25cf\u25cb\u25e6\u25a0\u25a1~|]+/,"").replace(/[\s`~|]+$/,""):l}).filter(function(l){return l&&!/^(page\s*)?\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(l)});
   L.forEach(function(l){if(kind(l)==="s"&&(LA.test(l)||LB.test(l)))nl++});
   seen=nl===0;
   L.forEach(function(l){
@@ -443,29 +461,30 @@ function auto(L){
     pv=out.length?out[out.length-1]:"";
     if(LA.test(l)||LB.test(l)){out.push(l);seen=true;return}
     if(l.length<=45&&/[A-Z]/.test(l)&&l===l.toUpperCase()){out.push("#"+l.replace(/:$/,""));return}
-    if(HW.test(l)||(/:$/.test(l)&&l.length<=40)){out.push("#"+l.replace(/:$/,""));return}
+    if(HW.test(l.replace(/[^A-Za-z\u2019']+$/,""))||(/:$/.test(l)&&l.length<=40)){out.push("#"+l.replace(/:$/,""));return}
     if(LG.test(l)){out.push(">"+l);return}
     if(kind(pv)==="s"&&pv&&(LO.test(pv)||(seen&&(/^[a-z]/.test(l)||/[,(]$/.test(pv))))){out[out.length-1]=pv+" "+l;return}
-    if(kind(pv)==="n"&&/(\b(in|of|with|and|for|to|on|or|the|a)|,)$/i.test(pv)){out[out.length-1]=pv+" "+l;return}
+    if(kind(pv)==="n"&&(/(\b(in|of|with|and|for|to|on|or|the|a)|,)$/i.test(pv)||(/^[a-z]/.test(l)&&pv.length>=35&&!/[.!?:;]$/.test(pv)))){out[out.length-1]=pv+" "+l;return}
     if(seen?STW.test(l):(STW.test(l)&&/\d/.test(l)&&!/=/.test(l))){out.push(l);return}
     out.push((seen||!out.length)&&headish(l)?"#"+l:">"+l);
   });
   return out;
 }
 function patForm(txt){return'<div class="r"><input type="file" id="pf" accept="application/pdf"></div><div class="m" id="pm">Add a PDF pattern, or type or paste below. One row or round per line. Start a line with # for a title or > for a note. Those are not counted as steps.</div><textarea id="tx" placeholder="#Body&#10;Rnd 1: 6 sc in magic ring (6)&#10;Rnd 2: inc in each st (12)&#10;>Fasten off here if making a small one">'+esc(txt||"")+'</textarea>'}
-function wirePdf(){$("pf").onchange=function(){var f=this.files[0];if(!f)return;var n=$("nm");if(n&&!n.value)n.value=f.name.replace(/\.pdf$/i,"");$("pm").textContent="Reading PDF...";pdfText(f,function(t){if(t===null||!t.trim()){$("pm").textContent="Couldn't read text from that PDF. It may be a scanned picture. You can copy the text and paste it below instead."}else{var x=$("tx");x.value=(x.value?x.value+"\n":"")+t;$("pm").textContent="\u2713 PDF added. Tap Create and the app sorts it into steps, notes and titles for you to check."}})}}
+function wirePdf(){$("pf").onchange=function(){var f=this.files[0];if(!f)return;var n=$("nm");if(n&&!n.value)n.value=f.name.replace(/\.pdf$/i,"").replace(/_+/g," ").replace(/\s+\d{6,}(?=\s|$)/g,"").replace(/\s+/g," ").trim();$("pm").textContent="Reading PDF...";pdfText(f,function(t){var a=$("mc"),b=$("mk");if(t!==null&&t.trim()&&a&&b){a.className="b p";b.className="b"}if(t===null||!t.trim()){$("pm").textContent="Couldn't read text from that PDF. It may be a scanned picture. You can copy the text and paste it below instead."}else{var x=$("tx");x.value=(x.value?x.value+"\n":"")+t;$("pm").textContent="\u2713 PDF added. Tap Sort & check and the app sorts it into steps, notes and titles for you to look over."}})}}
 function lines(t){return t.split("\n").map(function(s){return s.trim()}).filter(Boolean)}
 function patList(){
   var h=bkBar()+"<h2>Patterns</h2>";
   S.pats.forEach(function(p){h+='<div class="card"><b>'+esc(p.name)+'</b><div class="m">'+p.p+" of "+nSteps(p.steps)+' steps done</div><div class="r"><button class="b p" data-o="'+p.id+'">Open</button><button class="b" data-e="'+p.id+'">Edit</button><button class="b" data-c="'+p.id+'">Copy</button><button class="b" data-d="'+p.id+'">Delete</button></div></div>'});
-  h+='<h2>New pattern</h2><div class="card"><div class="r"><input type="text" id="nm" placeholder="Pattern name"></div>'+patForm("")+'<div class="r"><button class="b p" id="mk">Create</button></div><div id="msg" class="m"></div></div>';
+  h+='<h2>New pattern</h2><div class="card"><div class="r"><input type="text" id="nm" placeholder="Pattern name"></div>'+patForm("")+'<div class="r"><button class="b p" id="mk">Save</button><button class="b" id="mc">Sort &amp; check</button></div><div class="m"><b>Save</b> keeps your lines exactly as you typed them. <b>Sort &amp; check</b> sorts them into steps, notes and titles first, then lets you look it over and fix anything.</div><div id="msg" class="m"></div></div>';
   v.innerHTML=h;wirePdf();bkWire();
   function by(id){return S.pats.filter(function(p){return p.id==id})[0]}
   v.querySelectorAll("[data-o]").forEach(function(b){b.onclick=function(){curp=by(b.dataset.o);show()}});
-  v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){editPat(by(b.dataset.e))}});
+  v.querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){editRows(by(b.dataset.e),function(){curp=null;show()})}});
   v.querySelectorAll("[data-c]").forEach(function(b){b.onclick=function(){var o=by(b.dataset.c);S.pats.push({id:Date.now(),name:o.name+" (copy)",steps:o.steps.slice(),p:0});save();show()}});
   v.querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){var id=b.dataset.d;ask("Delete this pattern and its progress?",function(){S.pats=S.pats.filter(function(p){return p.id!=id});save();show()})}});
-  $("mk").onclick=function(){var L=lines($("tx").value);if(!L.length){$("msg").textContent="Add some pattern text first.";return}var p={id:Date.now(),name:$("nm").value||"My pattern",steps:auto(L),p:0};S.pats.push(p);save();sortView(p,p.name,p.steps.slice(),function(L2){p.steps=L2;p.p=0;save();curp=p;show()},true)};
+  function mkP(chk){var L=lines($("tx").value);if(!L.length){$("msg").textContent="Add some pattern text first.";return}var p={id:Date.now(),name:$("nm").value||"My pattern",steps:chk?auto(L):L,p:0};S.pats.push(p);save();if(!chk){curp=p;show();return}sortView(p,p.name,p.steps.slice(),function(L2){p.steps=L2;p.p=0;save();curp=p;show()},"new")}
+  $("mk").onclick=function(){mkP(0)};$("mc").onclick=function(){mkP(1)};
 }
 function editPat(p,nm,tx){
   v.innerHTML='<h2>Edit pattern</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(nm===undefined?p.name:nm)+'"></div>'+patForm(tx===undefined?p.steps.join("\n"):tx)+'<div class="r"><button class="b" id="so">Sort lines (steps / notes / titles)</button></div><div class="m">Your progress stays on the same step number.</div><div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div></div>';
@@ -473,19 +492,37 @@ function editPat(p,nm,tx){
   $("so").onclick=function(){sortView(p,$("nm").value,lines($("tx").value))};
   $("sv").onclick=function(){var L=lines($("tx").value);if(!L.length)return;p.name=$("nm").value||p.name;p.steps=L;p.p=Math.min(p.p,nSteps(L));save();curp=p;show()};
 }
-function sortView(p,nm,L,fin,isNew){
-  var lbl={s:"Step",n:"Note",h:"Title"},nxt={s:"n",n:"h",h:"s"};
-  function cnt(){var c={s:0,n:0,h:0};L.forEach(function(s){c[kind(s)]++});return c.s+" step"+(c.s===1?"":"s")+", "+c.n+" note"+(c.n===1?"":"s")+", "+c.h+" title"+(c.h===1?"":"s")}
-  function draw(){
-    var h='<h2>'+(isNew?"Check your pattern":"Sort lines")+'</h2><div class="m">'+(isNew?"We sorted it for you. ":"")+'Tap the label on a line to change it: <b>Step</b> (you mark it off), <b>Note</b> (just info), or <b>Title</b> (a heading).</div><div class="m"><b>'+cnt()+'</b></div><div class="r"><button class="b" id="au">Auto-sort</button><button class="b p" id="dn">Done</button></div>';
-    L.forEach(function(s,i){var k=kind(s);h+='<div class="step" style="cursor:default"><button class="b" data-i="'+i+'" style="min-width:4.2em;padding:6px">'+lbl[k]+'</button><span>'+esc(ptxt(s))+'</span></div>'});
+// The pattern editor. Every line is a row: a label (Step / Note / Title) and its words, both tappable. mode "new" is the check page after Sort & check, "edit" is Edit pattern, and no mode is the page the plain-text editor opens from Sort lines.
+function sortView(p,nm,L,fin,mode,back){
+  var lbl={s:"Step",n:"Note",h:"Title"},nxt={s:"n",n:"h",h:"s"},ed=mode==="edit",nmv=nm;
+  function pre(s){var k=kind(s);return k==="h"?"#":k==="n"?">":""}
+  // One line per entry: removed rows and empty lines are dropped, and a line with Enter in it is split in two.
+  function flat(){var o=[];L.forEach(function(s){if(s===null)return;var pf=pre(s);ptxt(s).split("\n").forEach(function(x){x=x.trim();if(x)o.push(pf+x)})});return o}
+  function cnt(){var c={s:0,n:0,h:0};flat().forEach(function(s){c[kind(s)]++});return c.s+" step"+(c.s===1?"":"s")+", "+c.n+" note"+(c.n===1?"":"s")+", "+c.h+" title"+(c.h===1?"":"s")}
+  function fit(t){t.style.height="auto";t.style.height=t.scrollHeight+"px"}
+  function done(){var F=flat();if(!F.length)return;if(fin)fin(F,ed?nmv.trim():undefined);else editPat(p,nm,F.join("\n"))}
+  function cancel(){if(back)back();else{curp=null;show()}}
+  function draw(keep){
+    if(!keep)L=L.map(function(s){return s!==null&&!ptxt(s).trim()?null:s});
+    var go=(ed?"Save":"Done"),btn='<button class="b p dn">'+go+'</button>'+(ed?'<button class="b cn">Cancel</button>':''),
+    h='<h2>'+(mode==="new"?"Check your pattern":ed?"Edit pattern":"Sort lines")+'</h2>'+(ed?'<div class="r"><input type="text" id="enm" value="'+esc(nmv)+'" placeholder="Pattern name"></div>':'')+'<div class="m">'+(mode==="new"?"We sorted it for you. ":"")+'Tap the label on a line to change it: <b>Step</b> (you mark it off), <b>Note</b> (just info), or <b>Title</b> (a heading). Tap the words to fix them. Clear a line to remove it.</div><div class="m"><b id="scn">'+cnt()+'</b></div><div class="r"><button class="b" id="au">Auto-sort</button>'+btn+'</div>';
+    L.forEach(function(s,i){if(s===null)return;var k=kind(s);h+='<div class="step" style="cursor:default"><button class="b" data-i="'+i+'" style="min-width:4.2em;padding:6px;align-self:flex-start">'+lbl[k]+'</button><textarea class="le" rows="1" spellcheck="false" data-t="'+i+'">'+esc(ptxt(s))+'</textarea></div>'});
+    h+=(ed?'<div class="r"><button class="b" id="al">+ Add line</button></div>':'')+'<div class="r">'+btn+'</div>'+(ed?'<div class="r"><button class="b" id="pt">Edit as plain text</button></div>':'');
     v.innerHTML=h;
+    v.querySelectorAll("textarea.le").forEach(function(t){fit(t);
+      t.oninput=function(){fit(t);var i=+t.dataset.t,x=t.value;L[i]=pre(L[i])+(kind(L[i])==="s"&&/^[#>]/.test(x)?" ":"")+x;$("scn").textContent=cnt()};
+      // a line you emptied goes away once you tap elsewhere (a moment later, so a tap on a button isn't lost)
+      t.onblur=function(){setTimeout(function(){var i=+t.dataset.t;if(!t.isConnected||document.activeElement===t||t.value.trim())return;L[i]=null;t.parentNode.remove();$("scn").textContent=cnt()},300)}});
     v.querySelectorAll("[data-i]").forEach(function(b){b.onclick=function(){var i=+b.dataset.i,s=L[i],k=kind(s),t=ptxt(s),y=window.scrollY;L[i]=nxt[k]==="s"?t:(nxt[k]==="n"?">":"#")+t;draw();window.scrollTo(0,y)}});
-    $("au").onclick=function(){L=auto(L.map(ptxt));draw();window.scrollTo(0,0)};
-    $("dn").onclick=function(){if(fin)fin(L);else editPat(p,nm,L.join("\n"))};
+    $("au").onclick=function(){L=auto(flat().map(ptxt));draw();window.scrollTo(0,0)};
+    v.querySelectorAll(".dn").forEach(function(b){b.onclick=done});v.querySelectorAll(".cn").forEach(function(b){b.onclick=cancel});
+    if(ed){$("enm").oninput=function(){nmv=this.value};
+      $("al").onclick=function(){L.push("");draw(true);var a=v.querySelectorAll("textarea.le"),t=a[a.length-1];t.focus();t.scrollIntoView({block:"center"})};
+      $("pt").onclick=function(){editPat(p,nmv,flat().join("\n"))}}
   }
-  draw();
+  draw(true);
 }
+function editRows(p,back){sortView(p,p.name,p.steps.slice(),function(F,name){p.name=name||p.name;p.steps=F;p.p=Math.min(p.p,nSteps(F));save();curp=p;show()},"edit",back)}
 function patTrack(){
   var P=curp,T=nSteps(P.steps);
   v.innerHTML='<div id="top"><button class="b" id="bk">\u2190</button><span id="st"></span><button class="b" id="nx">\u2713 Next</button><button class="b" id="mk2">Mark: OFF</button><button class="b" id="un">Undo</button></div><div id="L"></div><div class="r"><button class="b" id="ed">Edit pattern</button><button class="b" id="rs">Reset progress</button></div>';
@@ -506,7 +543,7 @@ function patTrack(){
   $("bk").onclick=function(){curp=null;on=false;show()};
   $("un").onclick=function(){if(HS.length)setP(HS.pop(),1);else setP(P.p-1)};
   $("nx").onclick=function(){if(on)setP(P.p+1)};
-  $("ed").onclick=function(){editPat(P)};
+  $("ed").onclick=function(){editRows(P,function(){curp=P;show()})};
   $("rs").onclick=function(){ask("Reset all progress for this pattern?",function(){setP(0)})};
   $("mk2").onclick=function(){on=!on;this.textContent=on?"Mark: ON":"Mark: OFF";this.className=on?"b on":"b";draw()};
   on=false;draw();
@@ -580,7 +617,7 @@ function help(){
 ]],
 ["Using this app",[
 ["Charts","Mark: OFF locks the chart so a stray tap can\u2019t move you. Tap Mark to turn it on, then tap a square to mark progress up to it, or tap a row number to finish that row. Undo steps back through your last moves, so if you jumped ahead it takes you back to where you were. Pinch to zoom, or use \u2212 and + to zoom in on your last marked stitch. The Notes button saves hook size, yarn, or anything else for that chart."],
-["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line, then tap Create. The app sorts the lines into steps, notes and titles for you to check; tap a label to fix a line. Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
+["Patterns","Open the Patterns tab, then add a PDF or type or paste your pattern, one row or round per line, then tap Save to keep it exactly as typed, or Sort &amp; check to have the app sort it into steps, notes and titles for you to look over (tap a label to change a line, or tap the words to edit them). Turn Mark ON, then tap \u2713 Next when you finish a line, or tap any line to jump to it. Edit pattern lets you fix or add lines while you work, and your place is kept."]
 ]]
 ];
   v.innerHTML="<h2>Guide & tips</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
