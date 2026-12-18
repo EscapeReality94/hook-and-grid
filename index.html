@@ -40,7 +40,7 @@ textarea{width:100%;box-sizing:border-box;padding:8px;font:inherit;min-height:16
 h2{font-family:Georgia,"Palatino Linotype",serif;color:var(--hd);font-weight:600;margin:6px 0}.card b,.step span,h2,.m{overflow-wrap:anywhere}.m{opacity:.75;font-size:14px}
 .bk{position:relative;background:var(--ac);color:var(--on);border-radius:12px;padding:14px 14px 12px;margin:10px 0;box-shadow:0 2px 6px rgba(60,40,20,.2)}.bk::after{content:"";position:absolute;inset:4px;border:1.5px dashed currentColor;opacity:.5;border-radius:9px;pointer-events:none}.bk b{display:block;font-family:Georgia,"Palatino Linotype",serif;font-size:1.15em;margin-bottom:4px}.bk .r{margin:12px 0 0;flex-wrap:nowrap}.bk button{padding:11px 14px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit}.bk button.g{flex:1;background:var(--card);color:var(--fg);border-color:var(--bd);font-weight:700}
 .step textarea.le{flex:1;width:auto;min-width:0;min-height:0;padding:4px 6px;border:1px solid transparent;background:transparent;resize:none;overflow:hidden;line-height:1.35}.step textarea.le:focus{border-color:var(--bd);background:var(--inp);outline:none}
-#upd{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);white-space:nowrap;z-index:97;display:flex;align-items:center;gap:8px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:999px;padding:5px 6px 5px 14px;font-size:.85em;box-shadow:0 2px 8px rgba(0,0,0,.25)}#upd button{border:1px solid var(--bd);background:var(--inp);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:1em}#upd button.g{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}#upd button.x{padding:5px 10px}
+#upd{position:fixed;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);white-space:nowrap;z-index:97;display:flex;align-items:center;gap:12px;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:18px;padding:9px 34px 9px 16px;font-size:.85em;box-shadow:0 2px 8px rgba(0,0,0,.25)}#upd .ut{display:flex;flex-direction:column;align-items:flex-start;gap:3px}#upd .t1{font-size:1.12em}#upd button{border:1px solid var(--bd);background:var(--inp);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:1em}#upd button.g{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}#upd button.x{position:absolute;top:5px;right:7px;width:20px;height:20px;padding:0;font-size:11px;line-height:1;border-radius:50%}#upd button.x::after{content:"";position:absolute;inset:-6px}#upd button.l{border:0;background:none;color:var(--fg);opacity:.75;padding:0;font-size:.85em;text-decoration:underline;border-radius:0}
 #warn{display:none;position:fixed;top:0;left:0;right:0;z-index:98;background:#9b2c22;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));font-size:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 </style></head><body>
 <div id="wm"><b>HOOK &amp; GRID</b><small>Personal Crochet Toolbox</small></div>
@@ -154,8 +154,8 @@ function bkBar(){
   return'<div class="bk" id="bkb"><b>Back up your work</b><div>'+(b.last?"Last backup: "+bkDate(b.last)+". ":"You haven\u2019t made a backup yet. ")+'Your charts and patterns only live on this phone.</div><div class="r"><button class="g" id="bkg">Back up now</button><button id="bkn">Not now</button></div></div>';
 }
 // "New version is ready": shown once a newer copy of the app has been downloaded in the background. Reload opens it; nothing is lost because everything is saved as you go.
-function upBar(){if($("upd"))return;var e=document.createElement("div");e.id="upd";e.setAttribute("role","status");e.innerHTML='<span>New version ready</span><button class="g" id="upg">Reload</button><button class="x" id="upx" aria-label="Hide">\u2715</button>';e.style.bottom=($("nav").offsetHeight+8)+"px";document.body.appendChild(e);
-  $("upg").onclick=function(){var t=$("tx");if(pend||(t&&t.value.trim()))ask("Something you're working on isn't saved yet. Reload anyway?",function(){location.reload()});else location.reload()};$("upx").onclick=function(){e.remove()}}
+function upBar(){if($("upd"))return;var e=document.createElement("div");e.id="upd";e.setAttribute("role","status");e.innerHTML='<div class="ut"><span class="t1">New version ready</span><button class="l" id="upb">Save a backup file first</button></div><button class="g" id="upg">Reload</button><button class="x" id="upx" aria-label="Hide">\u2715</button>';e.style.bottom=($("nav").offsetHeight+8)+"px";document.body.appendChild(e);
+  $("upg").onclick=function(){var t=$("tx");function go(){try{sessionStorage.setItem("hg-r",JSON.stringify({t:tab,y:window.scrollY,c:cur?cur.id:0,p:curp?curp.id:0}))}catch(e){}location.reload()}if(pend||(t&&t.value.trim()))ask("Something you're working on isn't saved yet. Reload anyway?",go);else go()};$("upx").onclick=function(){e.remove()};$("upb").onclick=function(){tab="set";cur=null;curp=null;show();var h=$("bkh");if(h)h.scrollIntoView()}}
 function bkWire(){
   if(!$("bkb"))return;
   $("bkg").onclick=function(){tab="set";cur=null;curp=null;show();var e=$("bkh");if(e)e.scrollIntoView()};
@@ -165,7 +165,9 @@ var v=document.getElementById("v"),tab="proj",cur=null,curp=null,on=false;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function $(i){return document.getElementById(i)}
 function nav(){var n=$("nav");n.innerHTML="";[["proj","Charts"],["pat","Patterns"],["ctr","Counter"],["gauge","Gauge"],["help","Guide"],["set","Settings"]].forEach(function(t){var b=document.createElement("button");b.textContent=t[1];b.className=tab===t[0]?"on":"";b.onclick=function(){tab=t[0];cur=null;curp=null;show()};n.appendChild(b)})}
-function show(){nav();$("wm").style.display=((tab==="proj"&&cur)||(tab==="pat"&&curp))?"none":"block";({proj:cur?track:projects,pat:curp?patTrack:patList,ctr:counter,gauge:gauge,help:help,set:settings})[tab]()}
+// A new screen (another tab, or a chart or pattern opened or closed) starts at the top. Drawing the same screen again, like after a delete, keeps your place. scr() marks the editor pages as new screens too.
+var LK;function scr(){LK="";window.scrollTo(0,0)}
+function show(){nav();$("wm").style.display=((tab==="proj"&&cur)||(tab==="pat"&&curp))?"none":"block";({proj:cur?track:projects,pat:curp?patTrack:patList,ctr:counter,gauge:gauge,help:help,set:settings})[tab]();var k=tab+"|"+(cur?cur.id:"")+"|"+(curp?curp.id:"");if(k!==LK){LK=k;window.scrollTo(0,0)}}
 /* ---------- projects ---------- */
 var pend=null,pendF=null;
 function ask(m,y){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:99";o.innerHTML='<div class="card" style="background:var(--bg);max-width:320px;margin:16px"><p>'+esc(m)+'</p><div class="r"><button class="b p" id="ay">Yes</button><button class="b" id="an">Cancel</button></div></div>';document.body.appendChild(o);o.querySelector("#ay").onclick=function(){o.remove();y()};o.querySelector("#an").onclick=function(){o.remove()}}
@@ -223,7 +225,7 @@ function projects(){
     if(pendF&&cap>900)loadPic(pendF,function(d){mk(d||pend)},cap);else mk(pend);
   };
 }
-function editP(p){getPic(p,function(img){
+function editP(p){getPic(p,function(img){scr();
   var cf=p.cfg||{k:2,tr:[0,0,0,0]};
   v.innerHTML='<h2>Edit project</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(p.name)+'"></div>'+(img?'<img src="'+img+'" style="max-width:100%;max-height:180px;margin:6px 0">'+fields(p.w,p.h,cf.k,cf.tr)+'<div class="m">Changing the size or trim rebuilds the chart. If the size changes, your progress goes back to 0.</div>':'<div class="m">This chart has no picture saved, so only the name can change.</div>')+'<div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div><div id="msg" class="m"></div></div>';
   if(img)$("sc").value=cf.k;
@@ -486,7 +488,7 @@ function patList(){
   function mkP(chk){var L=lines($("tx").value);if(!L.length){$("msg").textContent="Add some pattern text first.";return}var p={id:Date.now(),name:$("nm").value||"My pattern",steps:chk?auto(L):L,p:0};S.pats.push(p);save();if(!chk){curp=p;show();return}sortView(p,p.name,p.steps.slice(),function(L2){p.steps=L2;p.p=0;save();curp=p;show()},"new")}
   $("mk").onclick=function(){mkP(0)};$("mc").onclick=function(){mkP(1)};
 }
-function editPat(p,nm,tx){
+function editPat(p,nm,tx){scr();
   v.innerHTML='<h2>Edit pattern</h2><div class="card"><div class="r"><input type="text" id="nm" value="'+esc(nm===undefined?p.name:nm)+'"></div>'+patForm(tx===undefined?p.steps.join("\n"):tx)+'<div class="r"><button class="b" id="so">Sort lines (steps / notes / titles)</button></div><div class="m">Your progress stays on the same step number.</div><div class="r"><button class="b p" id="sv">Save</button><button class="b" id="cn">Cancel</button></div></div>';
   wirePdf();$("cn").onclick=function(){curp=null;show()};
   $("so").onclick=function(){sortView(p,$("nm").value,lines($("tx").value))};
@@ -520,7 +522,7 @@ function sortView(p,nm,L,fin,mode,back){
       $("al").onclick=function(){L.push("");draw(true);var a=v.querySelectorAll("textarea.le"),t=a[a.length-1];t.focus();t.scrollIntoView({block:"center"})};
       $("pt").onclick=function(){editPat(p,nmv,flat().join("\n"))}}
   }
-  draw(true);
+  scr();draw(true);
 }
 function editRows(p,back){sortView(p,p.name,p.steps.slice(),function(F,name){p.name=name||p.name;p.steps=F;p.p=Math.min(p.p,nSteps(F));save();curp=p;show()},"edit",back)}
 function patTrack(){
@@ -622,7 +624,12 @@ function help(){
 ];
   v.innerHTML="<h2>Guide & tips</h2>"+C.map(function(c){return'<details class="cat"><summary>'+c[0]+"</summary>"+c[1].map(function(t){return"<details><summary>"+t[0]+"</summary><p>"+t[1]+"</p></details>"}).join("")+"</details>"}).join("");
 }
+// After Reload (new version), come back to the same tab, chart or pattern and scroll place. A normal start opens Charts at the top.
+try{history.scrollRestoration="manual"}catch(e){}
+var RS=null;try{RS=JSON.parse(sessionStorage.getItem("hg-r"));sessionStorage.removeItem("hg-r")}catch(e){}
+if(RS&&["proj","pat","ctr","gauge","help","set"].indexOf(RS.t)>=0){tab=RS.t;if(RS.c&&tab==="proj")cur=S.projects.filter(function(p){return p.id==RS.c})[0]||null;if(RS.p&&tab==="pat")curp=S.pats.filter(function(p){return p.id==RS.p})[0]||null}else RS=null;
 applySet();show();
+if(RS&&RS.y>0&&!cur&&!curp)[60,400].forEach(function(t){setTimeout(function(){window.scrollTo(0,RS.y)},t)});
 $("warn").onclick=function(){this.style.display="none"};
 if(S.projects.some(function(p){return p.img||p.grid}))settle(save);// move pictures and squares saved by older versions out of localStorage
 if("serviceWorker"in navigator){var had=!!navigator.serviceWorker.controller;
